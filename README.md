@@ -50,20 +50,24 @@ Two rules keep this honest:
 
 ### Install
 
+Clone this repo anywhere you like, outside the repo you're installing into.
+`WIZ_SKILLS` below is wherever you put it.
+
 ```bash
-git clone <this repo> ~/src/wiz-agent-skills
+WIZ_SKILLS=/path/to/wiz-agent-skills        # your clone of this repo
 cd /path/to/your-repo
-~/src/wiz-agent-skills/install.sh --dry-run                 # show every change, write nothing
-~/src/wiz-agent-skills/install.sh --agents claude,codex     # install (OAuth)
-~/src/wiz-agent-skills/install.sh --agents claude,codex --auth service-account   # or: service account
+"$WIZ_SKILLS"/install.sh --dry-run                 # show every change, write nothing
+"$WIZ_SKILLS"/install.sh --agents claude,codex     # install (OAuth)
+"$WIZ_SKILLS"/install.sh --agents claude,codex --auth service-account   # or: service account
 ```
 
 Windows:
 
 ```powershell
+$WIZ_SKILLS = "C:\path\to\wiz-agent-skills"   # your clone of this repo
 cd C:\path\to\your-repo
-~\src\wiz-agent-skills\install.ps1 --dry-run
-~\src\wiz-agent-skills\install.ps1 --agents claude,codex
+& "$WIZ_SKILLS\install.ps1" --dry-run
+& "$WIZ_SKILLS\install.ps1" --agents claude,codex
 ```
 
 The installer shows its plan and asks before writing (or pass `--yes`).
@@ -328,11 +332,12 @@ types, unlike `wizcli-scan.sh`.
 ### Demo Repo
 
 ```bash
-evals/make-demo-repo.sh ../wiz-agent-skills-demo [--scenario branch,user-changes,...]
+evals/make-demo-repo.sh /path/to/wiz-demo [--scenario branch,user-changes,...]
 ```
 
 Builds the SYNTHETIC demo repo for the evals and the correlation cases as a
-standalone git repo. It never pushes. Scenarios and setup:
+standalone git repo at any new or empty path outside this repo. It never
+pushes. Scenarios and setup:
 [evals/demo/README.md](evals/demo/README.md). Live eval runs are manual in
 Phase 1; see [evals/README.md](evals/README.md).
 
