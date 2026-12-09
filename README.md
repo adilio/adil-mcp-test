@@ -17,8 +17,9 @@ Prerequisites:
 - The Wiz MCP server enabled by a tenant admin (Settings > Tenant > AI Features),
   and a Wiz user with read-only access to the projects you care about.
 - `wizcli` installed and authenticated, for `wiz-fix-findings`.
-- `bash` and `python3` (3.8 or later) for `install.sh`, or PowerShell for
-  `install.ps1`.
+- `bash` and `python3` (3.8 or later) for `install.sh`, or PowerShell 5.1+
+  for `install.ps1` (Windows; copies skills instead of linking them). The JSON
+  validator needs Python 3.8+ on every platform.
 
 ```bash
 git clone <this repo> wiz-agent-skills
@@ -55,7 +56,8 @@ of the repo, backing the file up first), `--url <endpoint>`.
 | `.gitignore` | `.wiz-agent/` (runtime state) | both |
 | `.agents/wiz-skills.manifest.json` | Every file, block and key the installer owns | both |
 
-`--uninstall` removes only what the manifest lists. The installer stops, and
+`--uninstall` removes only what the manifest lists. `.mcp.json` keeps its
+content but is rewritten with 2-space indentation. The installer stops, and
 writes nothing, if it finds a `wiz` MCP entry it doesn't own that differs from
 its own, a managed file you've edited, or a literal secret in a config it's
 about to write.
@@ -118,6 +120,7 @@ install.sh, install.ps1    project installer
 .agents/skills/            wiz-core, wiz-fix-findings
 mcp/                       MCP config templates (Claude Code, Codex)
 evals/                     prompts, deterministic assertions, run-evals.sh
+tests/                     installer round-trip tests
 scripts/spike/             Phase 1 feasibility spike helpers
 ```
 
