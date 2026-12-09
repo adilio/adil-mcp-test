@@ -17,6 +17,7 @@ setup.
 - Installer reference: [docs/installer.md](docs/installer.md)
 - JSON output and validator: [docs/json-output.md](docs/json-output.md)
 - Evals: [evals/README.md](evals/README.md)
+- Ideas not yet started: [docs/backlog.md](docs/backlog.md)
 
 ## The Idea: wizcli Finds, Wiz Ranks
 
