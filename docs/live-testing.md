@@ -8,6 +8,10 @@ gitignored. Don't paste them anywhere.
 Written for macOS (zsh, the default shell). Every command below also works
 in bash.
 
+In zsh, run `setopt interactive_comments` first, or add it to `~/.zshrc`.
+Interactive zsh doesn't treat `#` as a comment by default, so the trailing
+comments in these commands would be passed as arguments.
+
 ## macOS Prerequisites
 
 The scripts run under macOS's built-in bash 3.2 and BSD tools. Only the
