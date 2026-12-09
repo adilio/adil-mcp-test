@@ -250,7 +250,7 @@ Notes:
 | `wiz` server missing in Codex | Trust the project, or reinstall with `--codex-home`. |
 | Agent says it's in `local_only` mode | The MCP server isn't connected or signed in. |
 | Scan script exits 3 | `wizcli` isn't on PATH. |
-| Scan script exits 4 | wizcli's help text didn't match a known syntax. Send the files in `.wiz-agent/scans/<stamp>/help/`. |
+| Scan script exits 4 | wizcli's help text didn't match a known syntax. Send the files in the `help/` folder of the `out_dir` it prints (by default `.wiz-agent/scans/<stamp>.<random>/help/`). |
 | Validator exits 3 | Python 3.8+ not found. The output is not validated. |
 | Symlink error on Windows | Use `--copy` (the Windows default) or enable Developer Mode. |
 
