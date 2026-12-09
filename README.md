@@ -258,25 +258,41 @@ Notes:
 
 ```bash
 tests/install-roundtrip.sh        # installer: 53 round-trip and conflict checks in temp repos
+tests/wizcli-scan.sh              # scan script: 105 checks against a SYNTHETIC fake wizcli
 evals/run-evals.sh selftest       # every eval assertion against synthetic fixtures, plus the demo repo builds
-shellcheck install.sh evals/run-evals.sh evals/make-demo-repo.sh evals/assertions/*.sh .agents/skills/*/scripts/*.sh tests/*.sh
+shellcheck install.sh evals/run-evals.sh evals/make-demo-repo.sh evals/assertions/*.sh .agents/skills/*/scripts/*.sh tests/*.sh tests/fixtures/wizcli/*.sh
 ```
 
-None of these needs a network, an agent or a tenant. `WIZ_DEMO_NPM=1
+None of these needs a network, an agent, a real wizcli or a tenant. The fake
+wizcli's help text is a guess, not captured output
+([tests/fixtures/wizcli/README.md](tests/fixtures/wizcli/README.md)). `WIZ_DEMO_NPM=1
 evals/run-evals.sh selftest` also runs the demo services' npm tests (needs
 the npm registry).
 
-On Windows, the installer round trip has a PowerShell port:
+On Windows, three PowerShell tests cover the three `.ps1` scripts:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tests\install-roundtrip.ps1   # Windows PowerShell 5.1
-pwsh -NoProfile -File tests\install-roundtrip.ps1                                 # PowerShell 7
+# Windows PowerShell 5.1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\install-roundtrip.ps1   # install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\wizcli-scan.ps1         # wizcli-scan.ps1, fake wizcli.cmd
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\validate-output.ps1     # validate-output.ps1
+# PowerShell 7
+pwsh -NoProfile -File tests\install-roundtrip.ps1
+pwsh -NoProfile -File tests\wizcli-scan.ps1
+pwsh -NoProfile -File tests\validate-output.ps1
 ```
 
-It covers dry run, install, reinstall, uninstall, an existing `CLAUDE.md`,
-conflicting `.mcp.json` and Codex entries, edited managed files, literal
-secrets, `--codex-home` and the `--copy` default. **It hasn't been run yet**,
-and neither has `install.ps1`.
+Each takes `-PowerShell <path>` to run the script under test with another
+PowerShell. `install-roundtrip.ps1` covers dry run, install, reinstall,
+uninstall, an existing `CLAUDE.md`, conflicting `.mcp.json` and Codex
+entries, edited managed files, literal secrets, `--codex-home` and the
+`--copy` default. `wizcli-scan.ps1` runs the cases from
+`tests/wizcli-scan.sh`. `validate-output.ps1` runs the `selftest` artifact
+cases plus a `--run-id` mismatch, a usage error and Python missing; without
+Python 3.8+ it skips the cases that need it. **None of the three has been
+run yet**, and neither have the scripts they test. `wizcli-scan.ps1`'s
+`--types DIR` check is expected to fail: the script accepts uppercase
+types, unlike `wizcli-scan.sh`.
 
 ### Demo Repo
 
@@ -302,7 +318,8 @@ install.sh, install.ps1    project installer
 mcp/                       MCP config templates (Claude Code, Codex)
 evals/                     prompts, deterministic assertions, fixtures, run-evals.sh,
                            demo/ (demo repo template) and make-demo-repo.sh
-tests/                     installer round-trip tests (.sh, and .ps1 for Windows)
+tests/                     installer and skill-script tests (.sh, and .ps1 for Windows),
+                           fixtures/wizcli/ (SYNTHETIC fake wizcli)
 docs/                      spec, installer and JSON references, verification status
 scripts/spike/, spike/     Phase 1 feasibility spike helpers and findings
 ```

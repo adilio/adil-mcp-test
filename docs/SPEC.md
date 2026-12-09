@@ -166,7 +166,7 @@ wiz-agent-skills/
     demo/                  demo repo template (every template file ends in .tmpl)
     make-demo-repo.sh      builds the demo repo from demo/
     run-evals.sh
-  tests/                   installer round-trip tests (.sh, and .ps1 for Windows)
+  tests/                   installer round-trip and skill-script tests (.sh, and .ps1 for Windows)
 ```
 
 Schemas, the validator and the correlation and evidence rules ship inside the skills, so they travel into every repo. Release packaging includes only completed skills, so an agent can't select a stub.
