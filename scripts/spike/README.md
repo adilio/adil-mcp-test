@@ -38,12 +38,19 @@ Codex, and run `codex mcp list` there.
 # OAuth in the browser (default). Tokens stay in memory.
 python3 scripts/spike/wiz_mcp_capture.py inventory
 
-# Or a bearer token from an env var (never on the command line)
-WIZ_MCP_TOKEN=... python3 scripts/spike/wiz_mcp_capture.py --auth bearer inventory
+# Or a service account (a Wiz MCP Integration); values come from env vars only
+.agents/skills/wiz-core/scripts/check-mcp-auth.sh --auth service-account
+python3 scripts/spike/wiz_mcp_capture.py --auth none \
+  --header Wiz-Client-Id=WIZ_MCP_CLIENT_ID \
+  --header Wiz-Client-Secret=WIZ_MCP_CLIENT_SECRET \
+  --header Wiz-DataCenter=WIZ_MCP_DATA_CENTER inventory
 ```
 
-Endpoint defaults to `https://mcp.app.wiz.io` (verify: the path, and whether
-regional or gov tenants differ). Override with `--url` or `WIZ_MCP_URL`.
+Endpoint defaults to `https://mcp.app.wiz.io` (docs). Member tenants use
+`/tenant/<ID>`; add `?mode=explicit` to capture every tool instead of the
+default gateway pair. Override with `--url` or `WIZ_MCP_URL`. Capture both
+modes, and with both auth modes if you can: the tool list depends on the
+identity's scopes.
 
 ## 3. Sample reads (demo tenant)
 

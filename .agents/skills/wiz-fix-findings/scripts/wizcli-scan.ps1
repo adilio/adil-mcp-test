@@ -1,18 +1,17 @@
 # Scan the working tree with wizcli and save JSON results for wiz-fix-findings.
 # PowerShell twin of wizcli-scan.sh; same options, output and exit codes.
 #
-# wizcli syntax is unverified and differs between versions (verify):
-#   scan-first:  wizcli scan <type> <path> ...
-#   type-first:  wizcli <type> scan --path <path> ...
-# The script reads wizcli's help text, picks the form that exists, and picks a
-# JSON output flag the help text advertises (verify: --json-output-file,
-# -o <file>,json, --format json). It records the exact command it ran.
+# wizcli syntax (docs.wiz.io, 2026-12-09; verify against live help):
+#   scan-first:  wizcli scan dir <path> ...        (v1, current)
+#   type-first:  wizcli dir scan --path <path> ... (v0, end of support)
+# In v1 IaC is part of `scan dir`; with scan-first an `iac` type is folded in.
+# JSON flag: --json-output-file (v1); -o <file>,json and --format json are
+# fallbacks. Adds --by-policy-hits DISABLED (all findings, not only BLOCK
+# policy hits; output only) and --no-publish when help lists them.
+# Auth is wizcli's own (WIZ_CLIENT_ID/WIZ_CLIENT_SECRET from a Wiz CLI
+# Deployment, or device code). This script never reads, prints or stores credentials.
 #
-# wizcli normally reports each scan to the Wiz tenant (wizcli behaviour, not an
-# MCP write). If help lists --no-publish (verify), the flag is added.
-# Auth is wizcli's own. This script never reads, prints or stores credentials.
-#
-# Usage: wizcli-scan.ps1 [--path DIR] [--types dir,iac] [--out DIR] [--print-command]
+# Usage: wizcli-scan.ps1 [--path DIR] [--types dir] [--out DIR] [--print-command]
 # Exit: 0 every type produced JSON; 2 usage; 3 wizcli not installed;
 #       4 syntax not recognized; 5 at least one type produced no JSON.
 # 'Continue', not 'Stop': in Windows PowerShell 5.1 a native command writing to
@@ -101,6 +100,12 @@ function Test-Flag([string]$Flag) {
 
 Write-Output "syntax=$Syntax"
 Write-Output "out_dir=$Out"
+if ($Syntax -eq 'type-first') {
+  [Console]::Error.WriteLine('wizcli-scan: this wizcli uses the v0 syntax. v0 is end of support; upgrade to v1 (needs a new service account).')
+}
+function Get-ExitMeaning([int]$Code) {
+  switch ($Code) { 0 { 'passed' } 1 { 'error' } 2 { 'invalid_command' } 3 { 'auth_error' } 4 { 'policy_failure' } default { 'unknown' } }
+}
 
 $head = Invoke-Git @('rev-parse', 'HEAD'); if (-not $head) { $head = 'unknown' }
 $branch = Invoke-Git @('rev-parse', '--abbrev-ref', 'HEAD')
@@ -117,12 +122,14 @@ $dirty = [bool](Invoke-Git @('status', '--porcelain'))
 $failed = $false
 foreach ($t in ($Types -split ',')) {
   if (-not $t) { continue }
+  if ($Syntax -eq 'scan-first' -and $t -eq 'iac') { Write-Output "result.$t.status=folded_into_dir"; continue }
   $json = Join-Path $Out "$t.json"
   if ($Syntax -eq 'scan-first') { $cmd = @('scan', $t, $ScanPath) } else { $cmd = @($t, 'scan', '--path', $ScanPath) }
   $toStdout = $false
   if (Test-Flag '--json-output-file') { $cmd += @('--json-output-file', $json) }
   elseif ($Syntax -eq 'type-first' -and (Test-Flag '-o')) { $cmd += @('-o', "$json,json") }
   elseif (Test-Flag '--format') { $cmd += @('--format', 'json'); $toStdout = $true }
+  if (Test-Flag '--by-policy-hits') { $cmd += @('--by-policy-hits', 'DISABLED') }
   if (Test-Flag '--no-publish') { $cmd += '--no-publish' }
 
   $cmdText = 'wizcli ' + (($cmd | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' ')
@@ -145,10 +152,11 @@ foreach ($t in ($Types -split ',')) {
     try { Get-Content -LiteralPath $json -Raw | ConvertFrom-Json | Out-Null; $status = 'ok' } catch { $status = 'no_json' }
   }
   if ($status -ne 'ok') { $failed = $true }
-  # A non-zero wizcli exit with JSON present may mean "findings above policy"
-  # rather than an error (verify exit codes). Read the JSON either way.
+  # Exit 4 (policy failure) with JSON is a normal result. Exit 3 is an auth
+  # error: record gap "auth". Read any JSON either way.
   Write-Output "result.$t.json=$json"
   Write-Output "result.$t.wizcli_exit=$rc"
+  Write-Output "result.$t.wizcli_meaning=$(Get-ExitMeaning $rc)"
   Write-Output "result.$t.status=$status"
 }
 

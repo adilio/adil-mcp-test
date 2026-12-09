@@ -99,32 +99,43 @@ until `check_agent_loading.sh` runs on your machine.
 
 ## 3. Wiz Remote MCP Server
 
-Pending `wiz_mcp_capture.py inventory`. Public sources only so far:
+Pending `wiz_mcp_capture.py inventory`. From docs.wiz.io (captured
+2026-12-09), still to confirm live:
 
-- Endpoint `https://mcp.app.wiz.io` (verify: exact path, regional and gov
-  tenants).
-- Must be enabled under Settings > Tenant > AI Features.
-- Third-party docs say the server supports OAuth dynamic client registration.
-  The capture script relies on that (verify).
-- Service-account auth header names are not publicly documented (verify).
+- Endpoint `https://mcp.app.wiz.io`; member tenants `/tenant/<TENANT_ID>`.
+  Not offered on Wiz for Gov.
+- Enabled per tenant with the Wiz MCP toggle at Settings > AI Features &
+  Tokens.
+- OAuth endpoints `/oauth2/authorize` and `/oauth2/token`, scopes
+  `read:all offline_access`, PKCE (from the Gemini Enterprise setup).
+- Service-account headers `Wiz-Client-Id`, `Wiz-Client-Secret`,
+  `Wiz-DataCenter`; a missing or invalid one silently falls back to OAuth.
+- Gateway mode by default (`discover`, `execute`); `?mode=explicit` lists
+  every tool. Toolset `?toolset=threat_intel`.
+- Tool catalog: 210 tools across 23 domains, each with `read:*` scopes.
 
 To fill in from the capture:
 
-- [ ] Tool count, names, fingerprint, and whether `discover`/`execute` exist
+- [ ] Tool count and names in explicit mode; what `discover` returns and the
+      `execute` input shape in gateway mode
 - [ ] Which tools carry `readOnlyHint` / `destructiveHint` annotations
-- [ ] Any write tools present (names only)
+- [ ] Any write operations reachable (names only), including through skills
 - [ ] Paging style (MCP cursor vs. tool-level `first`/`after`)
-- [ ] Server `instructions` text and toolsets (e.g. `?toolset=devops`)
+- [ ] Server `instructions` text
+- [ ] Codex behaviour when an `env_http_headers` variable is unset
 
 ## 4. wizcli
 
 Pending `wizcli_capture.sh`. Unknown until captured (verify):
 
-- [ ] Subcommand order: `wizcli scan dir` vs. legacy `wizcli dir scan`
-- [ ] JSON output flag (`--json-output-file`, `-o file,json`, `--format json`)
-- [ ] Whether a no-publish option exists
-- [ ] Exit codes for "findings above policy" vs. errors
-- [ ] Whether SAST and secrets need their own flags
+Docs (2026-12-09) answer most of these; confirm against real help text:
+
+- [x] Subcommand order: v1 `wizcli scan dir`; v0 `wizcli dir scan` is end of support (docs)
+- [x] JSON output flag: `--json-output-file` (docs)
+- [x] No-publish option: `--no-publish` (docs)
+- [x] Exit codes: 0 passed, 1 error, 2 invalid command, 3 auth, 4 policy failure (docs)
+- [x] SAST and secrets: part of `scan dir` (docs); SAST needs `git` and Wiz Code (Full)
+- [ ] Whether `--by-policy-hits` also filters the `--json-output-file` content
 
 ## 5. Correlation Evidence
 

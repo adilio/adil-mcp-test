@@ -5,7 +5,9 @@
 #
 # Usage: install.ps1 [--project DIR] [--agents claude,codex] [--dry-run] [--yes]
 #                    [--uninstall] [--link | --copy] [--codex-home [DIR]] [--url URL]
-#
+#                    [--auth oauth|service-account]
+# --auth service-account reads headers from WIZ_MCP_CLIENT_ID,
+# WIZ_MCP_CLIENT_SECRET and WIZ_MCP_DATA_CENTER; no secret is written.
 # Needs Windows PowerShell 5.1 or PowerShell 7. No Python needed for install.
 # TOML is checked with text rules (no TOML parser): a conflicting
 # [mcp_servers.wiz] or an inline `mcp_servers = { ... }` table stops the install.
@@ -15,18 +17,18 @@ Set-StrictMode -Version 2
 
 $Version = '0.1.0-alpha.1'
 $Skills = @('wiz-core', 'wiz-fix-findings')
-$DefaultUrl = 'https://mcp.app.wiz.io'  # verify: path, regional and gov tenants
+$DefaultUrl = 'https://mcp.app.wiz.io'  # docs.wiz.io; Wiz MCP is not offered on Wiz for Gov
 $ManifestRel = '.agents/wiz-skills.manifest.json'
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $Src = (Resolve-Path -LiteralPath $PSScriptRoot).Path
 
-function Show-Usage { Get-Content -LiteralPath $PSCommandPath -TotalCount 12 | ForEach-Object { $_ -replace '^# ?', '' } }
+function Show-Usage { Get-Content -LiteralPath $PSCommandPath -TotalCount 15 | ForEach-Object { $_ -replace '^# ?', '' } }
 function Stop-Install([string]$Msg) { [Console]::Error.WriteLine("install: $Msg"); exit 1 }
 function Stop-Usage([string]$Msg) { [Console]::Error.WriteLine("install: $Msg"); Show-Usage | ForEach-Object { [Console]::Error.WriteLine($_) }; exit 2 }
 
 # ------------------------------------------------------------------ arguments
 $TargetArg = '.'; $Agents = ''; $Dry = $false; $Yes = $false; $Uninstall = $false
-$LinkMode = ''; $CodexHome = ''; $Url = ''
+$LinkMode = ''; $CodexHome = ''; $Url = ''; $Auth = ''
 $i = 0
 while ($i -lt $args.Count) {
   $a = [string]$args[$i]
@@ -48,6 +50,7 @@ while ($i -lt $args.Count) {
       continue
     }
     '--url' { if ($null -eq $next) { Stop-Usage '--url needs a value' }; $Url = $next; $i += 2; continue }
+    '--auth' { if ($null -eq $next) { Stop-Usage '--auth needs oauth or service-account' }; $Auth = $next; $i += 2; continue }
     { $_ -in @('--global', '--update') } { Stop-Usage "$a is not part of the Phase 1 installer" }
     { $_ -in @('-h', '--help') } { Show-Usage; exit 0 }
     default { Stop-Usage "unknown option: $a" }
@@ -157,6 +160,12 @@ function Test-TomlSecret([string]$Text) {
     if ($s -match '^bearer_token\s*=') { return 'a literal bearer_token; use bearer_token_env_var' }
     if ($s -match '^http_headers\s*=' -or $s -match '^\[mcp_servers\.wiz\.http_headers\]') { return 'literal http_headers; use env_http_headers (env var names only)' }
     if ($s -match '^url\s*=\s*"([^"]*)"') { $u = Test-UrlProblem $Matches[1]; if ($u) { return $u } }
+    if ($s -match '^env_http_headers\s*=') {
+      $pairs = [regex]::Matches($s, '"([^"]*)"\s*=\s*"([^"]*)"')
+      if ($pairs.Count -eq 0) { return 'env_http_headers must map each header to an env var NAME' }
+      foreach ($m in $pairs) { if ($m.Groups[2].Value -cnotmatch '^[A-Z_][A-Z0-9_]*$') { return 'env_http_headers must map each header to an env var NAME' } }
+      continue
+    }
     $f = Find-Secret $s; if ($f) { return $f }
   }
   return $null
@@ -211,7 +220,7 @@ if (Test-Path -LiteralPath $Manifest -PathType Leaf) {
   try { $m = Read-Text $Manifest | ConvertFrom-Json } catch { Stop-Install "can't read $ManifestRel (damaged). Nothing changed." }
   if ($m.schema -ne 'wiz-agent-skills/manifest/v1') { Stop-Install "can't read $ManifestRel (unsupported schema). Nothing changed." }
   $Old = @($m.entries)
-  $OldMeta = @{ agents = (@($m.agents) -join ','); link_mode = $m.link_mode; url = $m.url }
+  $OldMeta = @{ agents = (@($m.agents) -join ','); link_mode = $m.link_mode; url = $m.url; auth = $(if ($m.PSObject.Properties['auth']) { $m.auth } else { '' }) }
 } elseif ($Uninstall) {
   Stop-Install "no $ManifestRel in $Target, so there is nothing this installer owns. Nothing changed."
 }
@@ -401,7 +410,8 @@ function Add-GitignorePlan {
 
 function Add-McpJsonPlan {
   $dest = Join-Path $Target '.mcp.json'
-  $entry = (Read-Text (Join-Path (Join-Path $Src 'mcp') 'claude.mcp.json') | ConvertFrom-Json).mcpServers.wiz
+  $tplName = if ($Auth -eq 'service-account') { 'claude.mcp.service-account.json' } else { 'claude.mcp.json' }
+  $entry = (Read-Text (Join-Path (Join-Path $Src 'mcp') $tplName) | ConvertFrom-Json).mcpServers.wiz
   $entry.url = $Url
   $problem = Test-JsonEntrySecret $entry
   if ($problem) { Stop-Install "refusing to write a literal secret into .mcp.json ($problem). Credentials come from env vars or the agent's OAuth store. Nothing changed." }
@@ -437,7 +447,8 @@ function Add-CodexPlan {
     $path = Join-Path $script:CodexHome 'config.toml'
   } else { $path = '.codex/config.toml' }
   $dest = Get-Abs $path
-  $tpl = Read-Text (Join-Path (Join-Path $Src 'mcp') 'codex.config.toml')
+  $tplName = if ($Auth -eq 'service-account') { 'codex.service-account.config.toml' } else { 'codex.config.toml' }
+  $tpl = Read-Text (Join-Path (Join-Path $Src 'mcp') $tplName)
   $tpl = [regex]::Replace($tpl, '(?m)^url = ".*"', ('url = "' + $Url + '"'))
   $tplLines = @($tpl -split "`r?`n")
   if ($tplLines.Count -gt 0 -and $tplLines[-1] -eq '') { $tplLines = $tplLines[0..($tplLines.Count - 2)] }
@@ -454,7 +465,8 @@ function Add-CodexPlan {
     if ($rest -match '(?m)^\s*\[\s*mcp_servers\s*\.\s*"?wiz"?\s*[\].]' -or $rest -match '(?m)^\s*mcp_servers\s*\.\s*"?wiz"?\s*[.=]') {
       $only = [regex]::Match($rest, '(?ms)^\s*\[\s*mcp_servers\s*\.\s*"?wiz"?\s*\]\s*\r?\n(.*?)(?=^\s*\[|\z)')
       $body = if ($only.Success) { @($only.Groups[1].Value -split "`r?`n" | Where-Object { $_.Trim() -and -not $_.Trim().StartsWith('#') }) } else { @() }
-      if ($body.Count -eq 1 -and $body[0].Trim() -eq ('url = "' + $Url + '"')) {
+      $want = @($tplLines | Where-Object { $_.Trim() -and -not $_.Trim().StartsWith('#') -and $_.Trim() -ne '[mcp_servers.wiz]' } | ForEach-Object { $_.Trim() })
+      if ((@($body | ForEach-Object { $_.Trim() }) -join "`n") -eq ($want -join "`n")) {
         [void]$Report.Add("$(Get-Disp $dest) already has an identical [mcp_servers.wiz] the installer doesn't own; left in place"); return
       }
       Stop-Install "$(Get-Disp $dest) already defines a different 'wiz' MCP server the installer doesn't own. Rename or remove it and rerun. Nothing changed."
@@ -488,6 +500,8 @@ if (-not $Uninstall) {
   if (-not $LinkMode) { $LinkMode = if ($OldMeta['link_mode']) { $OldMeta['link_mode'] } else { 'copy' } }
   if (-not $Url) { $Url = if ($OldMeta['url']) { $OldMeta['url'] } else { $DefaultUrl } }
   $up = Test-UrlProblem $Url; if ($up) { Stop-Install "refusing --url: $up. Nothing changed." }
+  if (-not $Auth) { $Auth = if ($OldMeta -and $OldMeta['auth']) { $OldMeta['auth'] } else { 'oauth' } }
+  if ($Auth -notin @('oauth', 'service-account')) { Stop-Usage '--auth takes oauth or service-account' }
 
   Add-SkillPlans
   [void](Add-BlockPlan 'AGENTS.md' (Get-SourceBlock 'AGENTS.md'))
@@ -510,7 +524,7 @@ else {
   $mNew = [ordered]@{
     schema = 'wiz-agent-skills/manifest/v1'; version = $Version; source_commit = $srcCommit
     installed_at = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-    agents = @($Agents -split ','); link_mode = $LinkMode; url = $Url; entries = @($New)
+    agents = @($Agents -split ','); link_mode = $LinkMode; url = $Url; auth = $Auth; entries = @($New)
   }
   $ManifestText = ($mNew | ConvertTo-Json -Depth 20) + "`n"
   $ManifestState = 'write'
@@ -586,9 +600,18 @@ if ($Uninstall) { Write-Output 'Uninstalled.'; exit 0 }
 Write-Output 'Installed.'
 Write-Output ''
 Write-Output 'Next steps:'
-if (Test-Agent 'claude') { Write-Output '  Claude Code: approve the wiz server via /mcp, or run `claude mcp login wiz`.' }
-if (Test-Agent 'codex') {
-  if ($CodexHome) { Write-Output '  Codex: run `codex mcp login wiz`.' }
-  else { Write-Output '  Codex: trust this project in Codex, then run `codex mcp login wiz`.' }
+Write-Output '  Tenant admin: turn on Wiz MCP at Settings > AI Features & Tokens.'
+if ($Auth -eq 'service-account') {
+  Write-Output '  Service account: create a Wiz MCP Integration (Settings > Integrations), grant read scopes only,'
+  Write-Output '  then set WIZ_MCP_CLIENT_ID, WIZ_MCP_CLIENT_SECRET and WIZ_MCP_DATA_CENTER before starting the agent.'
+  Write-Output '  Check them: .agents/skills/wiz-core/scripts/check-mcp-auth.ps1 --auth service-account'
+  Write-Output '  (If any header is missing or wrong, Wiz silently falls back to OAuth.)'
+  if ((Test-Agent 'codex') -and -not $CodexHome) { Write-Output '  Codex: trust this project in Codex.' }
+} else {
+  if (Test-Agent 'claude') { Write-Output '  Claude Code: approve the wiz server via /mcp, or run `claude mcp login wiz`.' }
+  if (Test-Agent 'codex') {
+    if ($CodexHome) { Write-Output '  Codex: run `codex mcp login wiz`.' }
+    else { Write-Output '  Codex: trust this project in Codex, then run `codex mcp login wiz`.' }
+  }
 }
 Write-Output '  Test prompt: "Use wiz-fix-findings to show the Wiz findings in this repo, ranked."'

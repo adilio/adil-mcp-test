@@ -1,0 +1,15 @@
+SYNTHETIC test fixture: help text written from the flags docs.wiz.io lists
+for `wizcli scan dir` (captured 2026-12-09), not captured wizcli output.
+
+Usage:
+  wizcli scan dir <path> [flags]
+
+Flags:
+      --by-policy-hits string       Show results that failed BLOCK, AUDIT or DISABLED policies (default "BLOCK")
+      --disabled-scanners strings   Scanners to disable
+      --json-output-file string     Write the results as JSON to this file
+      --no-publish                  Don't publish the scan to Wiz
+  -p, --policies strings            CI/CD policies to apply
+      --project strings             Wiz projects to scope the scan to
+      --sarif-output-file string    Write the results as SARIF to this file
+  -h, --help                        help for dir

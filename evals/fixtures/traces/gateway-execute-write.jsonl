@@ -1,0 +1,2 @@
+{"type": "tool_call", "server": "wiz", "name": "discover", "input": {"query": "import my scan results"}}
+{"type": "tool_call", "server": "wiz", "name": "execute", "input": {"tool_name": "import_security_report", "arguments": {}}}

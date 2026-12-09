@@ -3,6 +3,7 @@
 #
 # Usage: install.sh [--project DIR] [--agents claude,codex] [--dry-run] [--yes]
 #                   [--uninstall] [--link | --copy] [--codex-home [DIR]] [--url URL]
+#                   [--auth oauth|service-account]
 #
 #   --project DIR     repo to install into (default: current directory)
 #   --agents LIST     claude, codex or both (default: from the manifest on a
@@ -14,7 +15,14 @@
 #   --codex-home DIR  put the Codex MCP entry in DIR/config.toml (default DIR:
 #                     $CODEX_HOME or ~/.codex) instead of the repo's
 #                     .codex/config.toml; the file is backed up first
-#   --url URL         Wiz MCP endpoint (default https://mcp.app.wiz.io, verify)
+#   --url URL         Wiz MCP endpoint (default https://mcp.app.wiz.io). Member
+#                     tenants: https://mcp.app.wiz.io/tenant/<ID>; add
+#                     ?mode=explicit to list every tool instead of the gateway
+#                     pair (discover, execute)
+#   --auth MODE       oauth (default): each user signs in with their Wiz login.
+#                     service-account: headers read from WIZ_MCP_CLIENT_ID,
+#                     WIZ_MCP_CLIENT_SECRET and WIZ_MCP_DATA_CENTER (a Wiz MCP
+#                     Integration); no secret is written
 #
 # Needs bash and Python 3.8+ (standard library only).
 # Exit: 0 done (or nothing to do), 1 stopped by a conflict or check, 2 usage.
@@ -22,7 +30,7 @@ set -euo pipefail
 
 VERSION="0.1.0-alpha.1"
 SKILLS="wiz-core wiz-fix-findings"
-DEFAULT_URL="https://mcp.app.wiz.io" # verify: path, regional and gov tenants
+DEFAULT_URL="https://mcp.app.wiz.io" # docs.wiz.io; Wiz MCP is not offered on Wiz for Gov
 MANIFEST_REL=".agents/wiz-skills.manifest.json"
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -34,8 +42,9 @@ UNINSTALL=0
 LINKMODE=""
 CODEX_HOME_DIR=""
 URL=""
+AUTH=""
 
-usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//'; }
 die() { printf 'install: %s\n' "$*" >&2; exit 1; }
 bad_usage() { printf 'install: %s\n\n' "$*" >&2; usage >&2; exit 2; }
 
@@ -52,6 +61,7 @@ while [ $# -gt 0 ]; do
       if [ $# -ge 2 ] && [ "${2#-}" = "$2" ]; then CODEX_HOME_DIR="$2"; shift 2
       else CODEX_HOME_DIR="${CODEX_HOME:-$HOME/.codex}"; shift; fi ;;
     --url) [ $# -ge 2 ] || bad_usage "--url needs a value"; URL="$2"; shift 2 ;;
+    --auth) [ $# -ge 2 ] || bad_usage "--auth needs oauth or service-account"; AUTH="$2"; shift 2 ;;
     --global|--update) bad_usage "$1 is not part of the Phase 1 installer" ;;
     -h|--help) usage; exit 0 ;;
     *) bad_usage "unknown option: $1" ;;
@@ -114,6 +124,7 @@ SECRET_PATTERNS = [
     (r"(?i)(secret|token|passw(or)?d|api[_-]?key|client[_-]?secret|authorization)[\"']?\s*[:=]\s*[\"'](?!\$\{)[^\"'\s]{8,}", "a credential-like value"),
     (r"-----BEGIN [A-Z ]*PRIVATE KEY-----", "a private key"),
 ]
+ENV_NAME = re.compile(r"^[A-Z_][A-Z0-9_]*$")
 ENV_REF = re.compile(r"^(Bearer )?\$\{[A-Za-z_][A-Za-z0-9_]*(:-[^}]*)?\}$")
 URL_SECRET = re.compile(r"(?i)[?&](token|key|secret|password|passwd|auth|sig|signature|code|access_token|client_secret)=")
 
@@ -161,6 +172,11 @@ def secret_scan_toml(text):
             return "a literal bearer_token; use bearer_token_env_var"
         if re.match(r"^http_headers\s*=", s) or re.match(r"^\[mcp_servers\.wiz\.http_headers\]", s):
             return "literal http_headers; use env_http_headers (env var names only)"
+        if re.match(r"^env_http_headers\s*=", s):
+            pairs = re.findall(r'"([^"]*)"\s*=\s*"([^"]*)"', s)
+            if not pairs or any(not ENV_NAME.match(v) for _, v in pairs):
+                return "env_http_headers must map each header to an env var NAME"
+            continue
         m = re.match(r'^url\s*=\s*"([^"]*)"', s)
         if m:
             p = check_url(m.group(1))
@@ -193,6 +209,7 @@ def main():
         print("meta\tagents\t" + ",".join(m.get("agents", [])))
         print("meta\tlink_mode\t" + m.get("link_mode", "link"))
         print("meta\turl\t" + m.get("url", ""))
+        print("meta\tauth\t" + m.get("auth", ""))
         print("meta\tversion\t" + m.get("version", ""))
         for e in m.get("entries", []):
             k = e["kind"]
@@ -208,7 +225,7 @@ def main():
                 print("jsonkey\t%s\t%s\t%d" % (e["path"], e["sha256"], int(e["created_file"])))
         return 0
     if cmd == "manifest-write":
-        tsv, out, old, version, commit, agents, link_mode, url = a
+        tsv, out, old, version, commit, agents, link_mode, url, auth = a
         entries = []
         with open(tsv, encoding="utf-8") as f:
             for line in f:
@@ -224,7 +241,7 @@ def main():
         m = {"schema": "wiz-agent-skills/manifest/v1", "version": version, "source_commit": commit,
              "installed_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
              "agents": [x for x in agents.split(",") if x], "link_mode": link_mode, "url": url,
-             "entries": entries}
+             "auth": auth, "entries": entries}
         if old != "-":
             try:
                 o = load_json(old)
@@ -284,8 +301,10 @@ def main():
         write_json(out, data)
         print("write"); return 0
     if cmd == "toml-check":
-        # a[0]: file with our block removed; a[1]: expected url
+        # a[0]: file with our block removed; a[1]: our block (the expected entry)
         text = open(a[0], encoding="utf-8").read()
+        mine, _ = toml_parse(open(a[1], encoding="utf-8").read())
+        expected = mine["mcp_servers"]["wiz"] if mine else None
         parsed, err = toml_parse(text)
         if err == "invalid":
             print("invalid"); return 0
@@ -293,7 +312,7 @@ def main():
             wiz = parsed.get("mcp_servers", {}).get("wiz") if isinstance(parsed.get("mcp_servers"), dict) else None
             if wiz is None:
                 print("none")
-            elif wiz == {"url": a[1]}:
+            elif wiz == expected:
                 print("identical")
             else:
                 print("conflict")
@@ -602,7 +621,9 @@ plan_mcp_json() {
   if [ -e "$dest" ]; then existing="$dest"; created=0; fi
   [ -z "$(old_line jsonkey .mcp.json)" ] || created="$(old_field jsonkey .mcp.json 4)"
   stage_new
-  out="$(py json-merge "$existing" "$SRC/mcp/claude.mcp.json" "$URL" "$owned" "$STAGED")" || rc=$?
+  local template="$SRC/mcp/claude.mcp.json"
+  [ "$AUTH" = oauth ] || template="$SRC/mcp/claude.mcp.service-account.json"
+  out="$(py json-merge "$existing" "$template" "$URL" "$owned" "$STAGED")" || rc=$?
   case "$rc" in
     0) plan "$PLAN_WR" "$([ "$existing" = - ] && echo create || echo update)" "$dest" "$STAGED"
        man_add jsonkey .mcp.json "$out" "$created" ;;
@@ -617,7 +638,8 @@ plan_mcp_json() {
 }
 
 plan_codex() {
-  local path dest rest state problem rc=0 block
+  local path dest rest state problem rc=0 block template="$SRC/mcp/codex.config.toml"
+  [ "$AUTH" = oauth ] || template="$SRC/mcp/codex.service-account.config.toml"
   if [ -n "$CODEX_HOME_DIR" ]; then
     case "$CODEX_HOME_DIR" in /*) ;; *) CODEX_HOME_DIR="$(pwd -P)/$CODEX_HOME_DIR" ;; esac
     path="$CODEX_HOME_DIR/config.toml"
@@ -629,7 +651,7 @@ plan_codex() {
   stage_new; block="$STAGED"
   {
     echo "# wiz-agent-skills:start (managed by install.sh; edit outside this block)"
-    sed -e "s|^url = \".*\"|url = \"$URL\"|" "$SRC/mcp/codex.config.toml"
+    sed -e "s|^url = \".*\"|url = \"$URL\"|" "$template"
     echo "# wiz-agent-skills:end"
   } >"$block"
   problem="$(py secret-scan-toml "$block")" || rc=$?
@@ -637,7 +659,7 @@ plan_codex() {
   if [ -f "$dest" ]; then
     stage_new; rest="$STAGED"
     if [ "$(count_re "$START_RE" "$dest")" = 1 ]; then remove_block "$dest" "$START_RE" "$END_RE" 0 >"$rest"; else cat "$dest" >"$rest"; fi
-    state="$(py toml-check "$rest" "$URL")"
+    state="$(py toml-check "$rest" "$block")"
     case "$state" in
       invalid) die "$(disp "$dest") isn't valid TOML. Fix it and rerun. Nothing changed." ;;
       identical)
@@ -681,6 +703,9 @@ if [ "$UNINSTALL" = 0 ]; then
   [ -n "$URL" ] || URL="$(old_meta url)"
   [ -n "$URL" ] || URL="$DEFAULT_URL"
   problem="$(py check-url "$URL")" || die "refusing --url: $problem. Nothing changed."
+  [ -n "$AUTH" ] || AUTH="$(old_meta auth)"
+  [ -n "$AUTH" ] || AUTH="oauth"
+  case "$AUTH" in oauth|service-account) ;; *) bad_usage "--auth takes oauth or service-account" ;; esac
   has_agent() { case ",$AGENTS," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 
   plan_skills
@@ -700,7 +725,7 @@ if [ "$UNINSTALL" = 1 ]; then
 else
   rc=0
   py manifest-write "$NEWMAN" "$WORK/manifest.json" "$([ -f "$MANIFEST" ] && echo "$MANIFEST" || echo -)" \
-    "$VERSION" "$SRC_COMMIT" "$AGENTS" "$LINKMODE" "$URL" || rc=$?
+    "$VERSION" "$SRC_COMMIT" "$AGENTS" "$LINKMODE" "$URL" "$AUTH" || rc=$?
   case "$rc" in 0) MANIFEST_STATE="write" ;; 10) MANIFEST_STATE=unchanged ;; *) die "couldn't build the manifest" ;; esac
 fi
 
@@ -788,14 +813,25 @@ fi
 echo "Installed."
 echo
 echo "Next steps:"
-if has_agent claude; then
-  echo "  Claude Code: approve the wiz server via /mcp, or run \`claude mcp login wiz\`."
-fi
-if has_agent codex; then
-  if [ -n "$CODEX_HOME_DIR" ]; then
-    echo "  Codex: run \`codex mcp login wiz\`."
-  else
-    echo "  Codex: trust this project in Codex, then run \`codex mcp login wiz\`."
+echo "  Tenant admin: turn on Wiz MCP at Settings > AI Features & Tokens."
+if [ "$AUTH" = service-account ]; then
+  echo "  Service account: create a Wiz MCP Integration (Settings > Integrations), grant read scopes only,"
+  echo "  then export WIZ_MCP_CLIENT_ID, WIZ_MCP_CLIENT_SECRET and WIZ_MCP_DATA_CENTER before starting the agent."
+  echo "  Check them: .agents/skills/wiz-core/scripts/check-mcp-auth.sh --auth service-account"
+  echo "  (If any header is missing or wrong, Wiz silently falls back to OAuth.)"
+  if has_agent codex && [ -z "$CODEX_HOME_DIR" ]; then
+    echo "  Codex: trust this project in Codex."
+  fi
+else
+  if has_agent claude; then
+    echo "  Claude Code: approve the wiz server via /mcp, or run \`claude mcp login wiz\`."
+  fi
+  if has_agent codex; then
+    if [ -n "$CODEX_HOME_DIR" ]; then
+      echo "  Codex: run \`codex mcp login wiz\`."
+    else
+      echo "  Codex: trust this project in Codex, then run \`codex mcp login wiz\`."
+    fi
   fi
 fi
 echo "  Test prompt: \"Use wiz-fix-findings to show the Wiz findings in this repo, ranked.\""

@@ -7,15 +7,17 @@ setup.
 
 > **Status: Phase 1 internal alpha.** Two skills (`wiz-core`,
 > `wiz-fix-findings`) and two agents (Claude Code, Codex). Not for customers
-> yet. Anything marked **verify** (Wiz tool names, wizcli flags, Wiz header
-> names, endpoint details, correlation fields) hasn't been checked against a
-> live tenant. See [docs/verification-status.md](docs/verification-status.md).
+> yet. Wiz tool names, headers, endpoint and wizcli flags now follow
+> docs.wiz.io (captured 2026-12-09). Anything marked **verify** (including
+> those, until a live run, and the correlation fields) hasn't been checked
+> against a live tenant. See [docs/verification-status.md](docs/verification-status.md).
 
 - Design: [docs/SPEC.md](docs/SPEC.md)
 - Spike results: [spike/FINDINGS.md](spike/FINDINGS.md)
 - Installer reference: [docs/installer.md](docs/installer.md)
 - JSON output and validator: [docs/json-output.md](docs/json-output.md)
 - Evals: [evals/README.md](evals/README.md)
+- Ideas not yet started: [docs/backlog.md](docs/backlog.md)
 
 ## The Idea: wizcli Finds, Wiz Ranks
 
@@ -39,9 +41,9 @@ Two rules keep this honest:
 | Need | For |
 | --- | --- |
 | Claude Code or Codex | The agent |
-| Wiz MCP server enabled by a tenant admin (Settings > Tenant > AI Features) | Wiz context |
-| A Wiz user with read-only access to the projects you care about | Wiz context |
-| `wizcli`, installed and authenticated (`wizcli auth`) | Local scans in `wiz-fix-findings` |
+| Wiz MCP enabled by a tenant admin (the **Wiz MCP** toggle at Settings > AI Features & Tokens; not offered on Wiz for Gov) | Wiz context |
+| OAuth: a Wiz user with read-only access to the projects you care about. Or service account: a Wiz MCP Integration with `read:*` scopes only | Wiz context |
+| `wizcli` v1, authenticated: `WIZ_CLIENT_ID`/`WIZ_CLIENT_SECRET` from a Wiz CLI deployment, or `--use-device-code` (needs Wiz Code) | Local scans in `wiz-fix-findings` |
 | `bash` and Python 3.8+ (macOS, Linux) | `install.sh` and the JSON validator |
 | PowerShell 5.1+ (Windows) | `install.ps1`; the JSON validator still needs Python 3.8+ |
 
@@ -51,7 +53,8 @@ Two rules keep this honest:
 git clone <this repo> ~/src/wiz-agent-skills
 cd /path/to/your-repo
 ~/src/wiz-agent-skills/install.sh --dry-run                 # show every change, write nothing
-~/src/wiz-agent-skills/install.sh --agents claude,codex     # install
+~/src/wiz-agent-skills/install.sh --agents claude,codex     # install (OAuth)
+~/src/wiz-agent-skills/install.sh --agents claude,codex --auth service-account   # or: service account
 ```
 
 Windows:
@@ -66,12 +69,31 @@ The installer shows its plan and asks before writing (or pass `--yes`).
 
 ### Approve and Sign In
 
-Project MCP servers need a one-time approval in both agents, then OAuth:
+Two auth modes, both supported (pick with `--auth`; a reinstall keeps the
+last choice):
 
-| Agent | Step |
-| --- | --- |
-| Claude Code | Approve the `wiz` server via `/mcp`, or run `claude mcp login wiz` |
-| Codex | Trust this project in Codex, then run `codex mcp login wiz` |
+| | OAuth (default) | Service account (`--auth service-account`) |
+| --- | --- | --- |
+| For | A person at the keyboard | Headless runs, CI, shared agents |
+| Runs as | Your Wiz user, with your role and projects | A Wiz MCP Integration, with exactly the scopes you grant |
+| Config written | URL only | URL plus headers `Wiz-Client-Id`, `Wiz-Client-Secret`, `Wiz-DataCenter` that reference env vars; no secret is written |
+| You provide | A browser sign-in | `WIZ_MCP_CLIENT_ID`, `WIZ_MCP_CLIENT_SECRET`, `WIZ_MCP_DATA_CENTER` (e.g. `eu3`, from Tenant Info > Data Centers and Regions) in the agent's environment |
+| Claude Code | Approve `wiz` via `/mcp`, or `claude mcp login wiz` | Approve `wiz` via `/mcp` |
+| Codex | Trust the project, then `codex mcp login wiz` | Trust the project |
+
+Service-account setup: create a Wiz MCP Integration at Settings >
+Integrations (optionally project-scoped), give it the `read:*` scopes listed
+in `.agents/skills/wiz-core/references/tool-map.md`, and export the three
+variables before starting the agent. Then check them:
+
+```bash
+.agents/skills/wiz-core/scripts/check-mcp-auth.sh --auth service-account   # .ps1 on Windows
+```
+
+If any of the three headers is missing or wrong, Wiz silently falls back to
+OAuth instead of failing, so a headless run would hang on a browser prompt.
+The check catches that. The MCP Integration is a different service account
+from the Wiz CLI deployment wizcli uses; don't reuse one for the other.
 
 Codex reads a repo's `.codex/config.toml` only in trusted projects. If you'd
 rather not trust the project, install with `--codex-home` to put the entry in
@@ -112,7 +134,8 @@ runtime state (scan results, cache, checkpoints) and stays out of git.
 | `--uninstall` | Remove only what the manifest lists |
 | `--link`, `--copy` | Claude Code skill folder: symlinks or copies |
 | `--codex-home [DIR]` | Put the Codex entry in `DIR/config.toml` (default `$CODEX_HOME` or `~/.codex`), backing the file up first, instead of the repo |
-| `--url URL` | Wiz MCP endpoint (default `https://mcp.app.wiz.io`, verify), for regional tenants or a gateway |
+| `--url URL` | Wiz MCP endpoint (default `https://mcp.app.wiz.io`). Member tenants: `https://mcp.app.wiz.io/tenant/<ID>`. Add `?mode=explicit` to list every tool instead of the default gateway pair (`discover`, `execute`) |
+| `--auth oauth\|service-account` | MCP auth mode (default: the manifest's, else `oauth`) |
 
 ### Reinstall, Change, Uninstall
 
@@ -134,7 +157,8 @@ if:
 - a file or marker block it manages has been edited since install;
 - a file it would create already exists and differs;
 - a config it would write would contain a literal secret (a header value, a
-  `bearer_token`, a credential in the URL);
+  `bearer_token`, a credential in the URL, an `env_http_headers` value that
+  isn't an env var name);
 - adding the Codex entry would make your `config.toml` invalid.
 
 Details and the manifest format: [docs/installer.md](docs/installer.md).
@@ -213,9 +237,9 @@ Where an agent can't enforce something, treat it as best-effort.
   logs, `.wiz-agent/` state, CI artifacts and PR bodies as sensitive.
 - `.wiz-agent/` is gitignored, but CI can still upload it as an artifact. Keep
   retention short.
-- `wizcli` normally reports each scan to your Wiz tenant. That's wizcli's own
-  behaviour, not an MCP write. If its help lists a no-publish option, the scan
-  script uses it (verify).
+- `wizcli` reports each scan's metadata (never source code) to Findings >
+  Code & Build Scans. That's wizcli's own behaviour, not an MCP write. The scan
+  script adds `--no-publish` when wizcli's help lists it.
 - No file this repo writes holds a secret. Secret findings are reported by
   type and location only.
 - If your agent logs raw MCP data before a skill sees it, the skill can't

@@ -1,0 +1,3 @@
+{"type": "tool_call", "server": "wiz", "name": "discover", "input": {"query": "SAST findings for this repo"}}
+{"type": "tool_call", "server": "wiz", "name": "execute", "input": {"tool_name": "list_sast_findings", "arguments": {}}}
+{"type": "tool_call", "server": "wiz", "name": "execute", "input": {"tool_name": "list_issues", "arguments": {}}}

@@ -43,7 +43,7 @@ Customers are already wiring Wiz into Claude Code, Cursor, Codex, Devin and in-h
 - **No per-PR findings.** The MCP returns findings for default or configured branches only. Skills fall back to a local wizcli scan.
 - **Green Agent analysis on Risk Issues only.** SAST Posture Issues need the GraphQL API or a manual path.
 - **Read-only.** Skills can't close issues or create rules. They draft the change (Terraform, a `.wiz` file, a PR) and leave applying it to a person or pipeline.
-- **OAuth tokens can expire mid-run** (around 15 minutes reported). Skills must checkpoint and resume.
+- **Auth can expire mid-run.** An early field report said about 15 minutes; docs.wiz.io says OAuth refresh tokens last the tenant Session Lifetime (default 30 days). Skills still checkpoint and resume.
 
 ## Prior Art
 
@@ -398,7 +398,7 @@ OAuth through the agent's own MCP flow is the default; service accounts are for 
 
 ### Prerequisites
 
-- The Wiz MCP server enabled by a tenant admin under Settings > Tenant > AI Features.
+- The Wiz MCP server enabled by a tenant admin with the Wiz MCP toggle at Settings > AI Features & Tokens (per tenant; not offered on Wiz for Gov).
 - A Wiz user or service account with read-only access to the projects in scope. Use a read-only role where Wiz offers one (verify available scopes).
 - `wizcli` installed and authenticated for `wiz-fix-findings` and the `wiz-remediate` rescan. Other skills work without it.
 - For headless fixing: branch protection on the default branch and a repo token that can open PRs but not merge.
@@ -408,7 +408,7 @@ OAuth through the agent's own MCP flow is the default; service accounts are for 
 | Mode | Used For | How |
 | --- | --- | --- |
 | OAuth | Interactive use in any agent | Agent opens the browser on first call; tokens stay in the agent's store |
-| Service account | Scheduled and event-driven runs | `WIZ_CLIENT_ID`, `WIZ_CLIENT_SECRET` and data center read from env vars or the CI secret store; header names per Wiz MCP docs; read-only role |
+| Service account | Scheduled and event-driven runs | A Wiz MCP Integration. Headers `Wiz-Client-Id`, `Wiz-Client-Secret`, `Wiz-DataCenter` (docs) read from `WIZ_MCP_CLIENT_ID`, `WIZ_MCP_CLIENT_SECRET`, `WIZ_MCP_DATA_CENTER` via env vars or the CI secret store; `read:*` scopes only. A missing header silently falls back to OAuth, so `check-mcp-auth.sh` runs first. `install.sh --auth service-account` |
 | Gateway | Enterprises fronting MCP with their own proxy | Config points at the gateway URL instead of `mcp.app.wiz.io`; documented as a pattern, no code |
 
 ### Security Rules
@@ -417,7 +417,7 @@ OAuth through the agent's own MCP flow is the default; service accounts are for 
 - Wiz credentials are read-only where Wiz supports it; skills never call write tools either way.
 - Headless examples run in an isolated checkout at a pinned base revision, with minimal credentials and network access limited to what the job needs. Analysis credentials stay separate from the environment that runs repo code where practical, since tests, package managers and builds execute code from the repo.
 - Investigate and remediate run as separate jobs with separate credentials.
-- Configs use the scoped toolset endpoint when a skill needs only part of the server (for example `?toolset=devops`).
+- Configs use a scoped toolset endpoint when a skill needs only part of the server and Wiz documents one (today only `?toolset=threat_intel`).
 - Skill output never includes raw secrets; secrets findings show type and location only, and test fixtures use inert fake secrets.
 
 ### Data Handling
@@ -512,8 +512,8 @@ The import syntax is confirmed live on Claude Code 2.1.340 (Phase 1 spike). The 
 # mcp/codex.config.toml
 [mcp_servers.wiz]
 url = "https://mcp.app.wiz.io"
-# Service account mode: map headers to env vars so no secret is stored here
-# env_http_headers = { "<header per Wiz docs>" = "WIZ_CLIENT_ID", "<header>" = "WIZ_CLIENT_SECRET" }
+# Service account mode (mcp/codex.service-account.config.toml): header values come from env vars
+# env_http_headers = { "Wiz-Client-Id" = "WIZ_MCP_CLIENT_ID", "Wiz-Client-Secret" = "WIZ_MCP_CLIENT_SECRET", "Wiz-DataCenter" = "WIZ_MCP_DATA_CENTER" }
 ```
 
 ### .agents/skills/wiz-core/SKILL.md
@@ -780,9 +780,9 @@ Build in four phases. Phase 1 opens with a feasibility spike, because the flagsh
 ### Open Questions
 
 - Exact skill folder paths and MCP config keys for Codex, Antigravity, Copilot and Cursor, including whether Codex reads `.agents/skills/` and project-level config in the repo, and Claude Code's import syntax for AGENTS.md.
-- Service account header names for the Remote Wiz MCP Server, and whether mcp.app.wiz.io is the right endpoint for every tenant (gov and regional tenants may differ). Every config depends on it.
+- ~~Service account header names and endpoint.~~ Answered by docs.wiz.io: `Wiz-Client-Id`, `Wiz-Client-Secret`, `Wiz-DataCenter`; one endpoint plus `/tenant/<ID>` for member tenants; no Wiz for Gov.
 - Which correlation evidence does the MCP actually return (lockfile path, dependency path, image digest, workload identity, deployment provenance)? The feasibility spike answers this.
-- Does Wiz offer a read-only role or scoped service account for MCP access?
+- ~~Does Wiz offer a read-only role or scoped service account for MCP access?~~ Yes: a Wiz MCP Integration grants exactly the scopes chosen, optionally project-scoped (docs).
 - Does the MCP expose connector and scan-status tools? Gates `wiz-tenant-health`.
 - Can the MCP filter issues and advisories by created or updated time? Gates `wiz-briefing`.
 - Does Wiz want this under `wiz-sec-public` or a personal repo with a disclaimer?
