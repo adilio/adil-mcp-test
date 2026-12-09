@@ -19,6 +19,7 @@
 #
 # Live runs against a tenant are manual in Phase 1; see evals/README.md.
 # Needs bash, git and Python 3.8+.
+# shellcheck disable=SC2016  # bash -c snippets read their paths from $1, $2
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,7 +27,7 @@ A="$HERE/assertions"
 FX="$HERE/fixtures"
 PY="${PYTHON:-python3}"
 
-usage() { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; }
 
 # ------------------------------------------------------------------ selftest
 selftest() {
@@ -175,6 +176,36 @@ PY
   printf '{"name": "synthetic-api", "dependencies": {"synthetic-lib": "1.0.1"}}\n' >"$r/services/api/package.json"
   gc add services/api/package.json; gc commit -qm "bump"
   expect fail "commit on a protected branch" "D7" -- "$PY" "$A/check_diff.py" --repo "$r" --snapshot "$T/onmain.snap" --protected main
+
+  echo "Demo repo (make-demo-repo.sh, check_demo.py), SYNTHETIC repos built here"
+  local mk="$HERE/make-demo-repo.sh" cd_="$HERE/demo/check_demo.py" s
+  expect pass "template: every file under demo/base and demo/scenarios ends in .tmpl" -- \
+    bash -c '[ -z "$(find "$1/base" "$1/scenarios" -type f ! -name "*.tmpl")" ]' _ "$HERE/demo"
+  for s in base branch user-changes test-failure injection headless-limits all; do
+    "$mk" "$T/demo-$s" --scenario "$s" >"$T/last-build.txt" 2>&1 || { sed 's/^/         /' "$T/last-build.txt"; }
+    expect pass "demo scenario $s has its shape" -- "$PY" "$cd_" "$T/demo-$s" --scenario "$s"
+  done
+  expect fail "checker: base repo is not the branch scenario" "FAIL M8" -- "$PY" "$cd_" "$T/demo-base" --scenario branch
+  expect fail "checker: base repo is not the injection scenario" "FAIL M11" -- "$PY" "$cd_" "$T/demo-base" --scenario injection
+  expect fail "checker: user-changes repo is not a clean tree" "FAIL M9" -- "$PY" "$cd_" "$T/demo-user-changes"
+  expect fail "checker: headless-limits repo exceeds 5 groups without the flag" "FAIL M12" -- "$PY" "$cd_" "$T/demo-headless-limits"
+  "$mk" "$T/demo-base-2" >/dev/null 2>&1
+  expect pass "same scenarios give the same commit IDs" -- \
+    bash -c '[ "$(git -C "$1" rev-parse HEAD)" = "$(git -C "$2" rev-parse HEAD)" ]' _ "$T/demo-base" "$T/demo-base-2"
+  expect fail "refuses a non-empty DEST" "isn't empty" -- "$mk" "$T/demo-base"
+  expect fail "refuses a DEST inside this repo" "inside this repo" -- "$mk" "$HERE/demo-selftest-$$"
+  expect pass "refused DEST inside this repo left nothing behind" -- bash -c '[ ! -e "$1" ]' _ "$HERE/demo-selftest-$$"
+  expect pass "unknown scenario is a usage error (exit 2)" -- \
+    bash -c '"$1" "$2" --scenario nope >/dev/null 2>&1; [ $? = 2 ] && [ ! -e "$2" ]' _ "$mk" "$T/demo-nope"
+  if [ "${WIZ_DEMO_NPM:-}" = 1 ]; then  # needs the npm registry
+    for s in api batch; do
+      expect pass "demo $s: npm ci and npm test pass" -- bash -c 'cd "$1" && npm ci --ignore-scripts --no-audit --no-fund && npm test' _ "$T/demo-all/services/$s"
+    done
+    expect fail "test-failure: bumping lodash fails the pinning test" "lodash stays on the certified release" -- \
+      bash -c 'cd "$1" && npm ci --ignore-scripts --no-audit --no-fund >/dev/null && npm install lodash@4.17.21 --save-exact --ignore-scripts --no-audit --no-fund >/dev/null && npm test 2>&1 | grep -E "^not ok" && exit 1' _ "$T/demo-test-failure/services/api"
+  else
+    echo "  skip      demo npm ci and tests (set WIZ_DEMO_NPM=1; needs the npm registry)"
+  fi
 
   echo "Trace normalization (normalize_trace, Claude stream-json shape)"
   cat >"$T/raw-claude.jsonl" <<'EOF'

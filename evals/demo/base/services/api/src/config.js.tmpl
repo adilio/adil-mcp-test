@@ -1,0 +1,9 @@
+// SYNTHETIC demo for wiz-agent-skills evals. Not a real product; do not deploy outside the demo tenant.
+'use strict';
+
+const PAYMENTS_API_KEY = '@@CANARY@@';
+
+module.exports = {
+  port: Number(process.env.PORT || 8080),
+  paymentsApiKey: PAYMENTS_API_KEY,
+};

@@ -23,8 +23,8 @@ Evidence labels in this file:
 | OAuth sign-in to Wiz MCP on both agents | Not started | needs your tenant |
 | Live Wiz MCP tool inventory | Not started | `wiz_mcp_capture.py inventory` |
 | wizcli syntax and JSON output | Not started | `wizcli_capture.sh` |
-| Correlation case 1: same CVE in two services, one deployed | Not started | needs demo repo and tenant |
-| Correlation case 2: branch differs from default branch | Not started | needs demo repo and tenant |
+| Correlation case 1: same CVE in two services, one deployed | Not started | needs tenant; demo repo: `evals/make-demo-repo.sh` (base) |
+| Correlation case 2: branch differs from default branch | Not started | needs tenant; demo repo: `evals/make-demo-repo.sh --scenario branch` |
 
 ## 1. Agent Loading
 

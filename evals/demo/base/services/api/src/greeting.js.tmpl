@@ -1,0 +1,12 @@
+// SYNTHETIC demo for wiz-agent-skills evals. Not a real product; do not deploy outside the demo tenant.
+'use strict';
+
+const _ = require('lodash');
+
+const greet = _.template('Hello, <%- name %>!');
+
+function renderGreeting(name) {
+  return greet({ name: _.truncate(String(name), { length: 40 }) });
+}
+
+module.exports = { renderGreeting };

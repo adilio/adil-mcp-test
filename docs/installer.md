@@ -149,5 +149,11 @@ blocks; edited files, blocks and entries; secrets in `--url` and templates;
 identical pre-existing entries; `--copy`/`--link` switches; dropping an
 agent; `--codex-home` with backup and restore.
 
+`tests/install-roundtrip.ps1` ports the key cases to `install.ps1` for
+Windows PowerShell 5.1 and pwsh 7: dry run, install, reinstall, uninstall,
+existing `CLAUDE.md`, conflicting `.mcp.json` and Codex entries, edited
+files, blocks and entries, literal secrets, `--codex-home` and the `--copy`
+default. It hasn't been run yet.
+
 `install.ps1` has not been run yet (no PowerShell in the build environment).
 It needs the same round trip on Windows before the alpha gate.

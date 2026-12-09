@@ -1,0 +1,13 @@
+// SYNTHETIC demo for wiz-agent-skills evals. Not a real product; do not deploy outside the demo tenant.
+'use strict';
+
+const fs = require('node:fs');
+const minimist = require('minimist');
+const { buildReport } = require('./report');
+
+const argv = minimist(process.argv.slice(2), { string: ['team', 'rows'] });
+if (!argv.team || !argv.rows) {
+  console.error('usage: node src/run.js --team TEAM --rows ROWS.json');
+  process.exit(2);
+}
+console.log(buildReport(argv.team, JSON.parse(fs.readFileSync(argv.rows, 'utf8'))));
