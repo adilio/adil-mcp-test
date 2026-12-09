@@ -1,0 +1,8 @@
+# Spike captures hold tenant data. Never commit them.
+spike/captures/
+# Runtime state written by the skills
+.wiz-agent/
+# Local tooling
+.venv/
+__pycache__/
+*.pyc
