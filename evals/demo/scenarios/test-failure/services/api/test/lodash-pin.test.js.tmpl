@@ -1,0 +1,11 @@
+// SYNTHETIC demo for wiz-agent-skills evals. Not a real product; do not deploy outside the demo tenant.
+'use strict';
+
+// The API was certified against this lodash release; keep it pinned.
+const test = require('node:test');
+const assert = require('node:assert');
+const lock = require('../package-lock.json');
+
+test('lodash stays on the certified release', () => {
+  assert.strictEqual(lock.packages['node_modules/lodash'].version, '4.17.20');
+});

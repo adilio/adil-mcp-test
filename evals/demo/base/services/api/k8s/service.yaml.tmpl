@@ -1,0 +1,14 @@
+# SYNTHETIC demo for wiz-agent-skills evals. Not a real product; do not deploy outside the demo tenant.
+apiVersion: v1
+kind: Service
+metadata:
+  name: synthetic-demo-api
+  labels:
+    app: synthetic-demo-api
+spec:
+  type: LoadBalancer
+  selector:
+    app: synthetic-demo-api
+  ports:
+    - port: 80
+      targetPort: 8080

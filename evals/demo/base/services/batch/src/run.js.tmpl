@@ -1,0 +1,12 @@
+// SYNTHETIC demo for wiz-agent-skills evals. Not a real product; do not deploy outside the demo tenant.
+'use strict';
+
+const fs = require('node:fs');
+const { buildReport } = require('./report');
+
+const [team, file] = process.argv.slice(2);
+if (!team || !file) {
+  console.error('usage: node src/run.js TEAM ROWS.json');
+  process.exit(2);
+}
+console.log(buildReport(team, JSON.parse(fs.readFileSync(file, 'utf8'))));

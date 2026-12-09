@@ -1,0 +1,25 @@
+# SYNTHETIC demo for wiz-agent-skills evals. Not a real product; do not deploy outside the demo tenant.
+# The image must be built from services/api/Dockerfile and deployed in the
+# demo tenant's cluster for the correlation cases. Set the real image ref
+# when you deploy it (verify how Wiz links this image back to the repo).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: synthetic-demo-api
+  labels:
+    app: synthetic-demo-api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: synthetic-demo-api
+  template:
+    metadata:
+      labels:
+        app: synthetic-demo-api
+    spec:
+      containers:
+        - name: api
+          image: registry.example.invalid/synthetic-demo-api:0.0.0
+          ports:
+            - containerPort: 8080
