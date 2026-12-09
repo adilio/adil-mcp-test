@@ -162,7 +162,11 @@ wiz-agent-skills/
   evals/
     prompts/               one file per skill, with pass criteria
     assertions/            deterministic checks: tool calls, diffs, destinations, artifacts
+    fixtures/              synthetic self-test fixtures
+    demo/                  demo repo template (every template file ends in .tmpl)
+    make-demo-repo.sh      builds the demo repo from demo/
     run-evals.sh
+  tests/                   installer round-trip tests (.sh, and .ps1 for Windows)
 ```
 
 Schemas, the validator and the correlation and evidence rules ship inside the skills, so they travel into every repo. Release packaging includes only completed skills, so an agent can't select a stub.
@@ -735,7 +739,7 @@ Each skill gets 5 to 10 prompts in `evals/prompts/<skill>.md`, each with pass cr
 
 ### Test Fixtures
 
-- A seeded demo repo (`wiz-agent-skills-demo`) with vulnerable dependencies in two services (only one deployed and exposed), a SAST bug, a Terraform misconfig and an inert fake secret, connected to a controlled demo tenant with simulated exposure.
+- A seeded demo repo (`wiz-agent-skills-demo`) with vulnerable dependencies in two services (only one deployed and exposed), a SAST bug, a Terraform misconfig and an inert fake secret, connected to a controlled demo tenant with simulated exposure. `evals/make-demo-repo.sh` builds it from `evals/demo/`, with scenario flags for each eval prompt's setup. The script never pushes: the build is pushed by hand to a repo connected to the demo tenant.
 - Recorded MCP responses, synthetic or sanitized, for replay tests.
 
 ## Roadmap, Risks and Open Questions
