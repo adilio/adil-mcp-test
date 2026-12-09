@@ -1,0 +1,11 @@
+SYNTHETIC test fixture: a guess at wizcli help text, not captured output.
+
+Scan a local folder for vulnerabilities, secrets and misconfigurations.
+
+Usage:
+  wizcli scan dir <path> [flags]
+
+Flags:
+  -o, --output string             Results file and format, as <file>,<format> (json, sarif)
+      --no-publish                Don't report this scan to Wiz
+  -h, --help                      help for this command

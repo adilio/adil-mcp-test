@@ -1,0 +1,10 @@
+SYNTHETIC test fixture: a guess at wizcli help text, not captured output.
+
+Scan a local folder for vulnerabilities, secrets and misconfigurations.
+
+Usage:
+  wizcli scan dir <path> [flags]
+
+Flags:
+      --json-output-file string   Write the results as JSON to this file
+  -h, --help                      help for this command
