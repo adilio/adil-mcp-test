@@ -92,6 +92,21 @@ no schema is available, and only for an operation already classified as
 read-only, send one unknown parameter to learn the allowed properties. Never
 send a probe through `execute` for an operation you haven't classified.
 
+## 4a. Query Patterns
+
+From Grammarly's published Wiz MCP prompts (wiz.io blog, Aug 2025):
+
+- Keep each query short and about one entity, for example
+  `<cloud> account <account id> <resource type> <resource name>`. Split a
+  compound question into separate calls rather than one long one.
+- Filter on the server (severity, status `OPEN`, project) instead of
+  fetching everything and filtering locally.
+- After each call, check the result: empty, error, partial or too many. Adjust
+  and retry, up to 3 attempts per entity, then record a gap instead of
+  guessing.
+- Keep what you couldn't find as an explicit list (the JSON `gaps`, or a
+  "Couldn't check" section in Markdown). Never fill it in.
+
 ## 5. Page and Cap
 
 - Page until done or until the item cap (default 500, configurable). A capped

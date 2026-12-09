@@ -24,3 +24,4 @@ unconfirmed: from field reports or prior art, not yet reproduced live.
 | wizcli v0 (`wizcli dir scan`, `wizcli iac scan`) is end of support; v1 is `wizcli scan dir` with IaC folded in | docs | The scan scripts still detect v0 but warn. v1 needs a new service account. |
 | wizcli exit codes: 0 passed, 1 error, 2 invalid command, 3 auth error, 4 policy failure | docs | Exit 4 with JSON is a normal result. Exit 3 is gap `auth`. |
 | wizcli SAST needs `git` on PATH and a Wiz Code (Full) license; device-code login needs the Wiz Code add-on | docs | Record a gap if SAST results are missing; don't report "no SAST findings". |
+| Tool names differ between server generations: Grammarly's 2025 prompts call `wiz_get_issues`, `wiz_search`, `wiz_get_threats`; today's catalog has `list_issues`, `graph_search`, `list_threats` | wiz.io blog, docs | Never hard-code a name; map by purpose from what the server lists or `discover` returns. |
