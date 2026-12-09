@@ -2,6 +2,8 @@
 spike/captures/
 # Runtime state written by the skills
 .wiz-agent/
+# Local credentials (see .env.wiz.example)
+.env.wiz
 # Local tooling
 .venv/
 __pycache__/

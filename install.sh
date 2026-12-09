@@ -605,13 +605,14 @@ plan_gitignore() {
   if [ -f "$gi" ]; then
     stage_new; rest="$STAGED"
     if [ "$(count_re "$START_RE" "$gi")" = 1 ]; then remove_block "$gi" "$START_RE" "$END_RE" 0 >"$rest"; else cat "$gi" >"$rest"; fi
-    if grep -qxE '[[:space:]]*/?\.wiz-agent/?(\*\*?)?[[:space:]]*' "$rest" && [ -z "$(old_line block .gitignore)" ]; then
-      report ".gitignore already ignores .wiz-agent/; left as is"
+    if grep -qxE '[[:space:]]*/?\.wiz-agent/?(\*\*?)?[[:space:]]*' "$rest" \
+      && grep -qxE '[[:space:]]*/?\.env\.wiz[[:space:]]*' "$rest" && [ -z "$(old_line block .gitignore)" ]; then
+      report ".gitignore already ignores .wiz-agent/ and .env.wiz; left as is"
       return 0
     fi
   fi
   stage_new
-  printf '# wiz-agent-skills:start\n.wiz-agent/\n# wiz-agent-skills:end\n' >"$STAGED"
+  printf '# wiz-agent-skills:start\n.wiz-agent/\n.env.wiz\n# wiz-agent-skills:end\n' >"$STAGED"
   plan_block ".gitignore" "$STAGED" hash
 }
 

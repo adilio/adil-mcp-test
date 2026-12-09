@@ -53,7 +53,10 @@ syntax and flags from its help text.
    exposure context. The same CVE in two services is two findings.
 6. Rank with the fixed order. Unknown deployment is not undeployed. Explain
    each rank in one line, and say when context was unavailable.
-7. Show the ranked list. Exposed secrets come first on their own path: remove
+7. Show the ranked list. A secret finding in `.env.wiz` (or another file
+   git ignores and doesn't track) is the user's local credentials file, not
+   code: list it as Deferred, say why, and never read, move or edit it.
+   Exposed secrets in tracked files come first on their own path: remove
    from code (read the value from config or env instead), tell the user to
    rotate it, and say the secret stays in git history; rotation and history
    rewrite are the user's call. Never print the secret value.

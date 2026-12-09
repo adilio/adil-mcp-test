@@ -6,7 +6,8 @@ set -uo pipefail
 
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 INSTALL="$SRC/install.sh"
-T="$(mktemp -d)"
+# pwd -P: on macOS mktemp gives /var/..., which git reports as /private/var/...
+T="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$T"' EXIT
 PASS=0; FAIL=0
 
@@ -17,11 +18,14 @@ check() { if eval "$2"; then ok "$1"; else bad "$1"; fi; }
 # Snapshot every path, symlink target, mode and content hash (outside .git).
 # .mcp.json is compared by parsed content: the installer re-serializes it with
 # 2-space indentation, so byte equality isn't expected.
+# Portable (GNU and BSD/macOS) file mode and SHA-256.
+fmode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+fsha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi; }
 snap() {
   (cd "$1" && find . -path ./.git -prune -o -print | LC_ALL=C sort | while IFS= read -r p; do
     if [ -L "$p" ]; then echo "L $p -> $(readlink "$p")"
     elif [ "$p" = ./.mcp.json ]; then echo "J $p $(python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])), sort_keys=True))' "$p")"
-    elif [ -f "$p" ]; then echo "F $p $(stat -c %a "$p") $(sha256sum "$p" | cut -d' ' -f1)"
+    elif [ -f "$p" ]; then echo "F $p $(fmode "$p") $(fsha "$p")"
     elif [ -d "$p" ]; then echo "D $p"; fi
   done)
 }
@@ -59,7 +63,7 @@ check "AGENTS.md created with block" 'grep -q "^<!-- wiz-agent-skills:start" "$R
 check "CLAUDE.md keeps user content" 'grep -q "Keep this line." "$R/CLAUDE.md" && grep -qx "@AGENTS.md" "$R/CLAUDE.md"'
 check ".mcp.json keeps other server and adds wiz" 'python3 -c "import json,sys; d=json.load(open(sys.argv[1]))[\"mcpServers\"]; sys.exit(0 if d[\"other\"][\"url\"].startswith(\"https://other\") and d[\"wiz\"]=={\"type\":\"http\",\"url\":\"https://mcp.app.wiz.io\"} else 1)" "$R/.mcp.json"'
 check "codex config is valid TOML with wiz" 'python3 -c "import tomllib,sys; d=tomllib.load(open(sys.argv[1],\"rb\")); sys.exit(0 if d[\"mcp_servers\"][\"wiz\"]=={\"url\":\"https://mcp.app.wiz.io\"} else 1)" "$R/.codex/config.toml"'
-check ".gitignore ignores .wiz-agent/" 'grep -qx ".wiz-agent/" "$R/.gitignore" && grep -qx "node_modules/" "$R/.gitignore"'
+check ".gitignore ignores .wiz-agent/ and .env.wiz" 'grep -qx ".wiz-agent/" "$R/.gitignore" && grep -qx ".env.wiz" "$R/.gitignore" && grep -qx "node_modules/" "$R/.gitignore"'
 check "manifest written" 'python3 -c "import json,sys; m=json.load(open(sys.argv[1])); sys.exit(0 if m[\"schema\"]==\"wiz-agent-skills/manifest/v1\" and len(m[\"entries\"])>10 else 1)" "$R/.agents/wiz-skills.manifest.json"'
 check "next steps printed" 'grep -q "approve the wiz server via /mcp, or run \`claude mcp login wiz\`" "$T/out.txt" && grep -q "trust this project in Codex, then run \`codex mcp login wiz\`" "$T/out.txt"'
 check "no secrets in written configs" '! grep -qiE "secret|token|bearer" "$R/.mcp.json"'
@@ -121,7 +125,7 @@ check "uninstall removed the rest" '[ ! -e "$R/.agents/skills/wiz-core/SKILL.md"
 
 R="$(new_repo r8)"
 run "$R" --agents claude --yes
-sed -i 's/Ask before committing./Commit freely./' "$R/AGENTS.md"
+sed 's/Ask before committing./Commit freely./' "$R/AGENTS.md" >"$T/agents.tmp" && cat "$T/agents.tmp" >"$R/AGENTS.md"
 before="$(snap "$R")"
 run "$R" --yes; rc=$?
 check "edited AGENTS.md block stops reinstall" '[ $rc = 1 ] && [ "$(snap "$R")" = "$before" ]'
