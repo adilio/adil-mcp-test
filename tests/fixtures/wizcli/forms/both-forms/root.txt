@@ -1,0 +1,13 @@
+SYNTHETIC test fixture: a guess at wizcli help text, not captured output.
+
+Usage:
+  wizcli [command]
+
+Available Commands:
+  auth        Sign in to Wiz
+  dir         Scan a local folder (older form)
+  scan        Run a scan
+  version     Print the version
+
+Flags:
+  -h, --help   help for wizcli

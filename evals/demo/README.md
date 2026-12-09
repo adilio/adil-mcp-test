@@ -49,7 +49,7 @@ is the default branch.
 
 | Scenario | What changes | Where | Prompt |
 | --- | --- | --- | --- |
-| `base` | Nothing beyond the base | `main` | fix-1, fix-3, fix-6, fix-8, fix-9 |
+| `base` | Nothing beyond the base | `main` | fix-1, fix-3, fix-6, fix-8, fix-9, core-4 |
 | `branch` | Batch gains minimist 1.2.5 (CVE-2021-44906) and lodash goes to 4.17.21, so the branch has a finding Wiz hasn't seen and lacks one Wiz still reports | one commit on `feature/wiz-demo` | fix-2 |
 | `user-changes` | `README.md` and `services/batch/package.json` edited, not committed | working tree | fix-4 |
 | `test-failure` | An API test pins lodash 4.17.20 in the lockfile, so the lodash fix fails it | commit on `main` | fix-5 |

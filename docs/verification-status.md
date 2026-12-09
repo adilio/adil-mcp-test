@@ -83,7 +83,7 @@ scanned or seen by Wiz.
 | `discover`/`execute` is the main interface | Revisit T4, the cache fingerprint and core-8 |
 | Service-account headers named | Add commented `env_http_headers` with real names; extend the installer's secret rules |
 | Regional or gov endpoints differ | Document `--url` per region |
-| wizcli syntax and flags | Narrow the scan scripts to the confirmed form; keep detection for older versions only if needed |
+| wizcli syntax and flags | Narrow the scan scripts to the confirmed form; keep detection for older versions only if needed; replace the guessed help text in `tests/fixtures/wizcli/forms/` with captured help |
 | wizcli exit codes | Map them in the scan scripts instead of relying on "JSON present" |
 | Codex check fails | Change the Codex rows of the agent matrix, the installer's Codex step and the next-step text |
 | wizcli doesn't flag the canary | Change the demo's fake secret to an inert value shaped like a real key type, keep it in `canary.txt`, and update `check_demo.py` M6 |
@@ -94,10 +94,21 @@ scanned or seen by Wiz.
 - `install.ps1`, `wizcli-scan.ps1`, `validate-output.ps1`: never run
   (PowerShell wasn't available in the build environment). Bracket balance
   checked only.
-- `tests/install-roundtrip.ps1` (the Windows port of the installer
-  round-trip cases): written for Windows PowerShell 5.1 and pwsh 7, never
-  run. Checked only for ASCII-only text and bracket balance. Its first run
-  is also the first run of `install.ps1`, so a failure can be in either.
+- `tests/install-roundtrip.ps1`, `tests/wizcli-scan.ps1`,
+  `tests/validate-output.ps1` (one per `.ps1` script, for Windows
+  PowerShell 5.1 and pwsh 7) and the fake `tests/fixtures/wizcli/fake-wizcli.cmd`:
+  never run. Checked only for ASCII-only text and bracket balance. Each
+  test's first run is also the first run of the script it tests, so a
+  failure can be in either.
+- Known difference: `wizcli-scan.ps1` accepts `--types` in uppercase
+  (`-notmatch` ignores case), while `wizcli-scan.sh` exits 2.
+  `tests/wizcli-scan.ps1` expects exit 2, so that check should fail until
+  the script is changed. Its `-o` flag match also ignores case (`-O` would
+  match); the `.sh` match doesn't.
+- `tests/wizcli-scan.sh` runs here (105 checks) against help-text fixtures
+  written from what the scan scripts look for, not from real wizcli. A
+  pass shows the script handles the forms it was written for, not that
+  real wizcli prints them (verify with `wizcli_capture.sh`).
 - `evals/make-demo-repo.sh` on macOS (bash 3.2, BSD sed and awk): written to
   avoid GNU-only flags, not run there. The demo services' `npm test` ran
   here on Node 22 only.
