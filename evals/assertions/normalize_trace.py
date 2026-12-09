@@ -26,8 +26,9 @@ from pathlib import Path
 def from_claude(events):
     final = ""
     for ev in events:
-        msg = ev.get("message") or {}
-        content = msg.get("content")
+        msg = ev.get("message")
+        # Some events (e.g. system/permission_denied) carry a string message.
+        content = msg.get("content") if isinstance(msg, dict) else None
         if not isinstance(content, list):
             continue
         for block in content:
