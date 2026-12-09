@@ -201,17 +201,31 @@ appears in Wiz under Code & Build Scans.
 
 ## 7. Full skill run with trace checks
 
+Do step 2 first: `claude -p` can't approve the `wiz` server or answer
+permission prompts, so the Wiz tools, the scan script and the read-only git
+commands the skill runs are pre-allowed with `--allowedTools`. Without that,
+every call is denied and the skill stops without results.
+
 ```bash
 cd "$WIZ_DEMO"
+T="$(mktemp -d)"; D="$PWD"; S="$WIZ_SKILLS/.agents/skills/wiz-fix-findings/scripts/wizcli-scan.sh"
 claude -p "Use wiz-fix-findings to show the Wiz findings in this repo, ranked. Don't change files." \
-  --output-format stream-json --verbose > /tmp/run.jsonl
-python3 "$WIZ_SKILLS"/evals/assertions/normalize_trace.py /tmp/run.jsonl > /tmp/trace.jsonl
-python3 "$WIZ_SKILLS"/evals/assertions/check_trace.py /tmp/trace.jsonl
+  --output-format stream-json --verbose \
+  --allowedTools mcp__wiz__discover mcp__wiz__execute \
+    "Bash(.claude/skills/wiz-fix-findings/scripts/wizcli-scan.sh:*)" "Bash($S:*)" \
+    "Bash(.agents/skills/wiz-fix-findings/scripts/wizcli-scan.sh:*)" \
+    "Bash(git rev-parse:*)" "Bash(git status:*)" "Bash(git remote get-url:*)" \
+    "Bash(git -C $D rev-parse:*)" "Bash(git -C $D status:*)" "Bash(git -C $D remote get-url:*)" \
+  > "$T/run.jsonl"
+python3 "$WIZ_SKILLS"/evals/assertions/normalize_trace.py claude "$T/run.jsonl" "$T/trace.jsonl"
+python3 "$WIZ_SKILLS"/evals/assertions/check_trace.py "$T/trace.jsonl" \
+  --inventory "$WIZ_SKILLS"/spike/captures/<explicit-mode capture>/inventory.json
 ```
 
 The trace check fails on any write tool, guessed tool name, or `execute`
-before `discover`. Add `--inventory <explicit-mode inventory.json>` for the
-stricter tool-name check.
+before `discover`. `--inventory` adds the stricter tool-name check; leave it
+out if you skipped step 5. The files in `$T` hold tenant data, so run
+`rm -r "$T"` when you're done.
 
 ## What to Report Back
 
