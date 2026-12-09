@@ -13,7 +13,8 @@ set -uo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 SCAN="$SRC/.agents/skills/wiz-fix-findings/scripts/wizcli-scan.sh"
 FX="$SRC/tests/fixtures/wizcli"
-T="$(mktemp -d)"
+# pwd -P: on macOS mktemp gives /var/..., which git reports as /private/var/...
+T="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$T"' EXIT
 PASS=0; FAIL=0
 

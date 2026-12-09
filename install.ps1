@@ -402,10 +402,10 @@ function Add-GitignorePlan {
     $lines = Read-Lines $gi
     $b = Find-Block $lines $HashStart $HashEnd
     $rest = if ($b -and $b -ne 'broken') { Remove-BlockLines $lines $b $false } else { $lines }
-    $ignored = @($rest | Where-Object { $_ -match '^\s*/?\.wiz-agent/?(\*\*?)?\s*$' }).Count -gt 0
-    if ($ignored -and -not (Get-OldEntry 'block' '.gitignore')) { [void]$Report.Add('.gitignore already ignores .wiz-agent/; left as is'); return }
+    $ignored = (@($rest | Where-Object { $_ -match '^\s*/?\.wiz-agent/?(\*\*?)?\s*$' }).Count -gt 0) -and (@($rest | Where-Object { $_ -match '^\s*/?\.env\.wiz\s*$' }).Count -gt 0)
+    if ($ignored -and -not (Get-OldEntry 'block' '.gitignore')) { [void]$Report.Add('.gitignore already ignores .wiz-agent/ and .env.wiz; left as is'); return }
   }
-  [void](Add-BlockPlan '.gitignore' "# wiz-agent-skills:start`n.wiz-agent/`n# wiz-agent-skills:end`n")
+  [void](Add-BlockPlan '.gitignore' "# wiz-agent-skills:start`n.wiz-agent/`n.env.wiz`n# wiz-agent-skills:end`n")
 }
 
 function Add-McpJsonPlan {

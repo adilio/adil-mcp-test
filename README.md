@@ -18,6 +18,7 @@ setup.
 - JSON output and validator: [docs/json-output.md](docs/json-output.md)
 - Evals: [evals/README.md](evals/README.md)
 - Ideas not yet started: [docs/backlog.md](docs/backlog.md)
+- Live testing with a service account: [docs/live-testing.md](docs/live-testing.md)
 
 ## The Idea: wizcli Finds, Wiz Ranks
 
@@ -83,12 +84,18 @@ last choice):
 
 Service-account setup: create a Wiz MCP Integration at Settings >
 Integrations (optionally project-scoped), give it the `read:*` scopes listed
-in `.agents/skills/wiz-core/references/tool-map.md`, and export the three
-variables before starting the agent. Then check them:
+in `.agents/skills/wiz-core/references/tool-map.md`, and put the credentials
+in `.env.wiz` (copy `.env.wiz.example`; the installer gitignores it). Load the
+file in the shell that starts the agent, then check it:
 
 ```bash
+chmod 600 .env.wiz
+set -a; . ./.env.wiz; set +a
 .agents/skills/wiz-core/scripts/check-mcp-auth.sh --auth service-account   # .ps1 on Windows
 ```
+
+The check also fails if `.env.wiz` is tracked by git, isn't ignored, or can be
+read by other users. The agent doesn't read the file; only your shell does.
 
 If any of the three headers is missing or wrong, Wiz silently falls back to
 OAuth instead of failing, so a headless run would hang on a browser prompt.

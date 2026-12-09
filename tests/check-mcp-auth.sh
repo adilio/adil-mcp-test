@@ -5,7 +5,7 @@
 set -uo pipefail
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 S="$SRC/.agents/skills/wiz-core/scripts/check-mcp-auth.sh"
-T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
+T="$(cd "$(mktemp -d)" && pwd -P)"; trap 'rm -rf "$T"' EXIT
 PASS=0; FAIL=0
 check() { if eval "$2"; then PASS=$((PASS + 1)); printf '  ok   %s\n' "$1"; else FAIL=$((FAIL + 1)); printf '  FAIL %s\n' "$1"; sed 's/^/       /' "$T/out.txt" "$T/err.txt"; fi; }
 run() { rc=0; env -u WIZ_MCP_CLIENT_ID -u WIZ_MCP_CLIENT_SECRET -u WIZ_MCP_DATA_CENTER -u WIZ_CLIENT_ID "$@" >"$T/out.txt" 2>"$T/err.txt" || rc=$?; }
@@ -26,6 +26,22 @@ run "$S" --auth service-account
 check "forced service-account with nothing set: not ready" '[ $rc = 1 ] && grep -qx "status=not_ready" "$T/out.txt"'
 run "$S" --auth bogus
 check "bad --auth: exit 2" '[ $rc = 2 ]'
+
+G="$T/repo"; mkdir -p "$G"; git -C "$G" init -q
+printf "WIZ_MCP_CLIENT_SECRET='%s'\n" "$SECRET" >"$G/.env.wiz"; chmod 600 "$G/.env.wiz"
+inrepo() { rc=0; (cd "$G" && env -u WIZ_MCP_CLIENT_ID -u WIZ_MCP_CLIENT_SECRET -u WIZ_MCP_DATA_CENTER -u WIZ_CLIENT_ID "$S" "$@") >"$T/out.txt" 2>"$T/err.txt" || rc=$?; }
+inrepo
+check ".env.wiz not ignored: error, exit 1" '[ $rc = 1 ] && grep -q "error=.env.wiz is not ignored" "$T/out.txt"'
+printf '.env.wiz\n' >"$G/.gitignore"
+inrepo
+check ".env.wiz ignored and 600: ok" '[ $rc = 0 ] && grep -qx "env_file=found" "$T/out.txt" && ! grep -q "^error=" "$T/out.txt"'
+chmod 644 "$G/.env.wiz"; inrepo
+check ".env.wiz readable by others: error" '[ $rc = 1 ] && grep -q "readable by other users (mode 644)" "$T/out.txt"'
+chmod 600 "$G/.env.wiz"; git -C "$G" add -f .env.wiz; inrepo
+check ".env.wiz tracked by git: error" '[ $rc = 1 ] && grep -q "is tracked by git" "$T/out.txt"'
+check "env file values never printed" '! grep -q "$SECRET" "$T/out.txt" "$T/err.txt"'
+run "$S" --env-file "$T/nope.env"
+check "--env-file that doesn't exist: absent, not an error" '[ $rc = 0 ] && grep -qx "env_file=absent" "$T/out.txt"'
 
 echo; echo "passed $PASS, failed $FAIL"
 [ "$FAIL" = 0 ]
