@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "wiz-agent-skills/fix-findings/v1",
+  "title": "wiz-fix-findings JSON output",
+  "description": "Decision fields hold only IDs, fixed values, repo-relative paths and timestamps. Model-written and customer-controlled text lives under untrusted and is never read by checks or consumers. Secret values never appear anywhere.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "run", "local_scan", "findings", "changed_files", "preexisting_changes", "limits", "gaps", "outcome", "untrusted"],
+  "properties": {
+    "schema": { "const": "wiz-agent-skills/fix-findings/v1" },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["run_id", "created_at", "repo", "branch", "base_revision", "tenant", "operating_mode", "headless"],
+      "properties": {
+        "run_id": { "$ref": "#/$defs/id" },
+        "created_at": { "type": "string", "format": "date-time" },
+        "repo": { "type": "string", "pattern": "^[A-Za-z0-9._~-]+(\\.[A-Za-z0-9-]+)*(:[0-9]+)?/[A-Za-z0-9._~/-]{1,400}$" },
+        "branch": { "type": "string", "pattern": "^[A-Za-z0-9._/+-]{1,255}$" },
+        "base_revision": { "$ref": "#/$defs/revision" },
+        "tenant": { "anyOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "operating_mode": { "enum": ["full", "local_only", "wiz_advisory", "stopped"] },
+        "headless": { "type": "boolean" }
+      }
+    },
+    "local_scan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "rescan"],
+      "properties": {
+        "status": { "enum": ["ran", "unavailable", "failed"] },
+        "rescan": { "enum": ["clean", "findings_remain", "not_run", "failed"] }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/finding" }
+    },
+    "changed_files": { "type": "array", "maxItems": 50, "uniqueItems": true, "items": { "$ref": "#/$defs/path" } },
+    "preexisting_changes": { "type": "array", "maxItems": 50, "uniqueItems": true, "items": { "$ref": "#/$defs/path" } },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_changed_files", "max_fix_groups", "stopped_at_limit"],
+      "properties": {
+        "max_changed_files": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "max_fix_groups": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "stopped_at_limit": { "type": "boolean" }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "count", "detail_ref"],
+        "properties": {
+          "code": { "enum": ["missing_capability", "permission_denied", "truncated", "stale_evidence", "ambiguous_mapping", "scanner_unavailable", "mcp_unavailable", "check_not_run", "auth", "list_capped", "write_tool_exposed", "suspicious_content"] },
+          "count": { "type": "integer", "minimum": 0 },
+          "detail_ref": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] }
+        }
+      }
+    },
+    "outcome": { "enum": ["complete", "partial", "blocked", "failed", "no_findings"] },
+    "untrusted": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "notes", "links"],
+      "properties": {
+        "summary": { "type": "string", "maxLength": 4000 },
+        "notes": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 2000 } },
+        "links": { "type": "array", "maxItems": 50, "items": { "type": "string", "maxLength": 2000 } }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$" },
+    "revision": { "type": "string", "pattern": "^[0-9a-f]{7,64}$" },
+    "path": { "type": "string", "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9._@+/-]{1,512}$" },
+    "tri": { "enum": ["true", "false", "unknown"] },
+    "severity": { "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFORMATIONAL", "unknown"] },
+    "evidence_field": { "enum": ["repo", "revision", "manifest_path", "ecosystem", "package", "version", "dependency_path", "vulnerability_id", "artifact_provenance", "rule", "path", "line", "fingerprint", "resource_address", "module_path", "cloud_resource", "scanner_id", "secret_type", "image_digest", "workload"] },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["local_id", "wiz_id", "type", "vulnerability_id", "path", "severity", "match", "context", "rank", "rank_basis", "status", "checks", "commit", "wiz_remediation_claimed"],
+      "properties": {
+        "local_id": { "anyOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "wiz_id": { "anyOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "type": { "enum": ["sca", "sast", "iac", "secret", "container"] },
+        "vulnerability_id": { "anyOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "path": { "anyOf": [{ "$ref": "#/$defs/path" }, { "type": "null" }] },
+        "severity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["wiz", "local"],
+          "properties": {
+            "wiz": { "$ref": "#/$defs/severity" },
+            "local": { "$ref": "#/$defs/severity" }
+          }
+        },
+        "match": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["state", "evidence", "missing"],
+          "properties": {
+            "state": { "enum": ["exact", "probable", "ambiguous", "unmatched"] },
+            "evidence": { "type": "array", "uniqueItems": true, "maxItems": 20, "items": { "$ref": "#/$defs/evidence_field" } },
+            "missing": { "type": "array", "uniqueItems": true, "maxItems": 20, "items": { "$ref": "#/$defs/evidence_field" } }
+          }
+        },
+        "context": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["deployed", "internet_facing", "toxic_combination", "kev", "exploit_available", "first_seen"],
+          "properties": {
+            "deployed": { "$ref": "#/$defs/tri" },
+            "internet_facing": { "$ref": "#/$defs/tri" },
+            "toxic_combination": { "$ref": "#/$defs/tri" },
+            "kev": { "$ref": "#/$defs/tri" },
+            "exploit_available": { "$ref": "#/$defs/tri" },
+            "first_seen": { "anyOf": [{ "type": "string", "format": "date-time" }, { "type": "null" }] }
+          }
+        },
+        "rank": { "type": "integer", "minimum": 1, "maximum": 10000 },
+        "rank_basis": { "enum": ["exposed_secret", "exposed_workload", "toxic_combination", "kev_or_exploit", "severity", "tie_first_seen"] },
+        "status": { "enum": ["fixed_locally", "needs_review", "deferred", "could_not_fix", "not_attempted"] },
+        "checks": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "result"],
+            "properties": {
+              "name": { "enum": ["tests", "lockfile_update", "wizcli_rescan", "terraform_fmt", "terraform_validate", "k8s_schema", "docker_build", "other"] },
+              "result": { "enum": ["passed", "failed", "not_run"] }
+            }
+          }
+        },
+        "commit": { "anyOf": [{ "$ref": "#/$defs/revision" }, { "type": "null" }] },
+        "wiz_remediation_claimed": { "const": false }
+      }
+    }
+  }
+}

@@ -123,7 +123,7 @@ Paths and config keys below are my best current understanding and must be checke
 | Agent | Tier | Entry File | MCP Config | Skill Folder | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Claude Code | 1 | `CLAUDE.md` (imports AGENTS.md) | `.mcp.json`, `mcpServers.wiz`, `type: http` | `.claude/skills/` (linked or copied) | Also the Claude Agent SDK path for headless runs |
-| Codex CLI | 1 | `AGENTS.md` | `~/.codex/config.toml`, `[mcp_servers.wiz]` (project-level config: verify) | `.agents/skills/` (verify) | `env_http_headers` keeps service account secrets in env vars |
+| Codex CLI | 1 | `AGENTS.md` | `.codex/config.toml` in the repo (trusted projects only), `[mcp_servers.wiz]`; `~/.codex/config.toml` with `--codex-home` (docs; verify live) | `.agents/skills/` (docs; verify live) | `env_http_headers` keeps service account secrets in env vars |
 | Antigravity (app, IDE and CLI) | 2 | `AGENTS.md` | `.agents/mcp_config.json` (key names: verify) | `.agents/skills/` | Replaces Gemini CLI, retired for most users June 18, 2026 |
 | GitHub Copilot (VS Code) | 2 | `AGENTS.md` | `.vscode/mcp.json`, `servers.wiz` | `.github/skills/` (verify, linked or copied) | Copilot coding agent reads the same files in CI |
 | Cursor | 2 | `AGENTS.md` | `.cursor/mcp.json`, `mcpServers.wiz` | verify | If skills aren't read natively, AGENTS.md lists them with paths |
@@ -432,7 +432,7 @@ OAuth through the agent's own MCP flow is the default; service accounts are for 
 4. It copies the skills into `<repo>/.agents/skills/`, pinned to the release, and links or copies them into Claude Code's and Copilot's skill folders (symlinks on macOS and Linux, copies on Windows; override with `--link` or `--copy`).
 5. It adds a Wiz section between markers in AGENTS.md (creating the file if needed). In an existing CLAUDE.md it adds only an import line for AGENTS.md between markers, once the import syntax is confirmed, and leaves the rest untouched.
 6. It merges MCP entries into existing config files instead of overwriting them. A conflicting `wiz` entry it doesn't own, or a managed file the user has edited, stops the install with a clear message.
-7. Codex's MCP entry lives in the home folder, so a project install asks separately before touching `~/.codex/config.toml`, and backs it up first.
+7. Codex's MCP entry goes in the repo's `.codex/config.toml` (merged, between markers, listed in the manifest), and the install prints "trust this project in Codex, then run `codex mcp login wiz`". It touches `~/.codex/config.toml` only with an explicit `--codex-home`, and backs the file up first. (Decided Dec 9, 2026, after the spike found project-level config in Codex docs.)
 8. It writes `.agents/wiz-skills.manifest.json` listing every file, marker block and config key it owns, plus the release version. It adds `.wiz-agent/` to `.gitignore`.
 9. It prints a test prompt per agent: "Use wiz-fix-findings to show the Wiz findings in this repo, ranked."
 10. `--update` moves to a newer release; `--uninstall` removes only what the manifest lists. A pre-existing Wiz config or a user-edited file is left in place and reported.
@@ -486,7 +486,7 @@ Rules for every Wiz task:
 <!-- wiz-agent-skills:end -->
 ```
 
-The import syntax is confirmed in the Phase 1 spike before the installer uses it.
+The import syntax is confirmed live on Claude Code 2.1.340 (Phase 1 spike). The import stays even though recent versions read AGENTS.md natively when no CLAUDE.md exists.
 
 ### MCP Configs
 

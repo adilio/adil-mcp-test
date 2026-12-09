@@ -6,3 +6,6 @@ spike/captures/
 .venv/
 __pycache__/
 *.pyc
+# Eval run directories hold tenant data
+runs/
+evals/runs/

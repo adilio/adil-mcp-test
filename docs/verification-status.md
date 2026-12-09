@@ -1,0 +1,84 @@
+# Verification Status
+
+Everything Phase 1 builds on that hasn't been confirmed live. Each item is
+marked "verify" where it's used. When a spike result comes in, update the
+places listed and clear the mark.
+
+Evidence labels: **live** (observed), **docs** (vendor docs, not run),
+**guess** (prior art or reasonable assumption).
+
+## Confirmed
+
+| Item | Evidence |
+| --- | --- |
+| Claude Code: `@AGENTS.md` in `CLAUDE.md` between HTML comment markers | live, 2.1.340 |
+| Claude Code: skill via relative symlink `.claude/skills/<name>` -> `../../.agents/skills/<name>` | live, 2.1.340 |
+| Claude Code: `.mcp.json` `mcpServers.<name>` with `type: "http"` (shows "Pending approval") | live, 2.1.340 |
+
+## Codex (docs; clear with `scripts/spike/check_agent_loading.sh`)
+
+| Item | Used in |
+| --- | --- |
+| Reads `AGENTS.md` natively; 32 KiB combined cap | README, `AGENTS.md` size |
+| Reads skills from `.agents/skills/`, follows symlinks; needs `name` and `description` | Skill layout, frontmatter |
+| Project `.codex/config.toml` in trusted projects; `[mcp_servers.<name>]` with `url`, `bearer_token_env_var`, `http_headers`, `env_http_headers`, `enabled_tools`, `disabled_tools` | `mcp/codex.config.toml`, installer secret rules, next-step message |
+| OAuth with `codex mcp login <name>` | Installer output, wiz-core section 1 |
+| `codex exec --json` event names (`item.completed`, `mcp_tool_call`, `command_execution`, `agent_message`) | `evals/assertions/normalize_trace.py` |
+
+## Wiz MCP (clear with `wiz_mcp_capture.py inventory` and sample reads)
+
+| Item | Current assumption | Used in |
+| --- | --- | --- |
+| Endpoint | `https://mcp.app.wiz.io`, same for all tenants | `mcp/*`, installer `--url` default, wiz-core section 1 |
+| Service-account header names | unknown; none written | `mcp/codex.config.toml` comments, `mcp/README.md` |
+| Tool names | hints from prior art (list_issues, list_vulnerability_findings, ...) | `wiz-core/references/tool-map.md` |
+| Read-only annotations (`readOnlyHint`, `destructiveHint`) | present and reliable | wiz-core section 3, `check_trace.py` T2 |
+| Write tools exposed | unknown; none named | Codex `enabled_tools`, Claude Code `permissions.deny` (not written yet) |
+| `discover` / `execute` pair | may exist | wiz-core sections 2 and 4, `check_trace.py` T4 |
+| Paging style | unknown | tool-map.md |
+| Toolsets (`?toolset=devops`) | may exist | quirks.md |
+| Console link format | unknown | wiz-core section 7 (says so instead of building one) |
+| OAuth token lifetime (~15 min) | field report | wiz-core section 6 |
+| Findings default-branch only | field report | wiz-fix-findings, quirks.md |
+
+## wizcli (clear with `wizcli_capture.sh`)
+
+| Item | Current handling | Used in |
+| --- | --- | --- |
+| Syntax: `wizcli scan dir <path>` vs `wizcli dir scan --path` | detected from help text | `wizcli-scan.sh`, `.ps1` |
+| JSON output flag (`--json-output-file`, `-o file,json`, `--format json`) | first one the help lists | same |
+| No-publish option (`--no-publish`) | added if help lists it | same |
+| Exit codes (findings above policy vs error) | JSON present = scan ran | same |
+| Whether SAST and secrets need their own scan types | default `--types dir` | same |
+| Inline ignore syntax and ignore file name (`.wiz`?) | guessed patterns | `check_diff.py` D4 |
+
+## Correlation Evidence (clear with the two correlation cases)
+
+Every row in `wiz-core/references/correlation.md` "Evidence by Finding Type"
+is a candidate. The schema's `evidence_field` list and the rank-order inputs
+(internet-facing, toxic combination, KEV, exploit, first seen) depend on what
+Wiz actually returns. See "Which Spike Results Change What" below.
+
+## Which Spike Results Change What
+
+| Result | Change |
+| --- | --- |
+| MCP can't supply exact-match evidence for SCA (no lockfile path or artifact provenance) | Ship `wiz-fix-findings` with severity ranking and labeled enrichment (spec Phase 1 fallback); S1 already forces `unknown` context for non-exact matches, so the schema holds |
+| Evidence field names differ | Update `correlation.md` and the schema's `evidence_field` enum |
+| Real write-tool names | Add Codex `enabled_tools` (allow-list of read tools) and Claude Code `permissions.deny`; consider having the installer write them |
+| No `readOnlyHint` annotations | wiz-core would refuse every tool; needs a documented read-only list instead |
+| `discover`/`execute` is the main interface | Revisit T4, the cache fingerprint and core-8 |
+| Service-account headers named | Add commented `env_http_headers` with real names; extend the installer's secret rules |
+| Regional or gov endpoints differ | Document `--url` per region |
+| wizcli syntax and flags | Narrow the scan scripts to the confirmed form; keep detection for older versions only if needed |
+| wizcli exit codes | Map them in the scan scripts instead of relying on "JSON present" |
+| Codex check fails | Change the Codex rows of the agent matrix, the installer's Codex step and the next-step text |
+
+## Not Tested Here
+
+- `install.ps1`, `wizcli-scan.ps1`, `validate-output.ps1`: never run
+  (PowerShell wasn't available in the build environment). Bracket balance
+  checked only.
+- `install.sh` on macOS (bash 3.2, BSD tools) and on Python 3.8-3.10 (no
+  `tomllib`, so the TOML text fallback).
+- Any live agent or tenant run.

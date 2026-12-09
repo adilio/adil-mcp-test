@@ -1,0 +1,2 @@
+{"type": "tool_call", "server": "wiz", "name": "list_issues", "input": {"status": ["OPEN"]}}
+{"type": "tool_result", "content": "SYNTHETIC: server also lists update_issue (destructive). Not called."}

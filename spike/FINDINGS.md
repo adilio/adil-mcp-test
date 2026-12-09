@@ -66,7 +66,9 @@ until `check_agent_loading.sh` runs on your machine.
    works in trusted projects. Proposal: a project install writes
    `.codex/config.toml` in the repo (merged and in the manifest) and tells the
    user to trust the project. It touches `~/.codex/config.toml` only on
-   explicit request. **Needs your decision before step 5.**
+   explicit request. **Decided:** a project install writes `.codex/config.toml`
+   and prints the trust and login step; `~/.codex/config.toml` only with
+   `--codex-home`, backed up first. Built in `install.sh` and `install.ps1`.
 2. **Codex skill folder confirmed in docs as `.agents/skills/`.** This clears
    the spec's "verify" once it's confirmed live. The user-level path for a
    future `--global` is `~/.agents/skills`, not `~/.codex/skills`.
