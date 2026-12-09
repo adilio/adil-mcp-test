@@ -1,15 +1,13 @@
-# Wiz MCP entry for Codex. install.sh writes it to the repo's .codex/config.toml
-# (Codex reads that file only in trusted projects), or to <codex home>/config.toml
-# with --codex-home. OAuth is the default: run `codex mcp login wiz`.
+# Wiz MCP entry for Codex, OAuth (individual user). install.sh writes it to the
+# repo's .codex/config.toml (Codex reads that file only in trusted projects), or
+# to <codex home>/config.toml with --codex-home. Sign in: `codex mcp login wiz`.
+# For headless runs, install with --auth service-account instead.
 #
-# verify: endpoint path, and whether regional or gov tenants use another host.
+# Append ?mode=explicit to the URL (install.sh --url) to list every Wiz tool
+# instead of the default gateway pair, discover and execute.
 [mcp_servers.wiz]
 url = "https://mcp.app.wiz.io"
-# Service account mode (headless). Header names are not public yet (verify).
-# Map headers to env var NAMES so no secret is stored in this file:
-# env_http_headers = { "<header per Wiz docs, verify>" = "WIZ_CLIENT_ID", "<header, verify>" = "WIZ_CLIENT_SECRET" }
-# Or, if Wiz accepts a bearer token (verify): bearer_token_env_var = "WIZ_MCP_TOKEN"
-#
-# Write-tool enforcement: once the live inventory is captured, list read-only
-# tools here (tool names: verify). Until then nothing is filtered.
+# Write-tool enforcement: optionally list read-only tools here once the live
+# inventory is captured (explicit mode only; in gateway mode Codex sees only
+# discover and execute). Tool names: verify.
 # enabled_tools = ["<read-only tool>", "..."]

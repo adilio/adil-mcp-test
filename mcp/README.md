@@ -1,23 +1,39 @@
 # MCP Config Templates
 
-Phase 1 ships configs for the two Tier 1 agents only. `install.sh` merges these
-into the target repo; it never copies this folder.
+Phase 1 ships configs for the two Tier 1 agents, each in two auth modes.
+`install.sh` merges the chosen template into the target repo; it never copies
+this folder.
 
-| File | Installs to | Key | Status |
+| File | Auth | Installs to | Key |
 | --- | --- | --- | --- |
-| `claude.mcp.json` | `<repo>/.mcp.json` | `mcpServers.wiz` | Shape confirmed live on Claude Code 2.1.340 |
-| `codex.config.toml` | `<repo>/.codex/config.toml` (or `<codex home>/config.toml` with `--codex-home`) | `[mcp_servers.wiz]` | From Codex docs; verify live |
+| `claude.mcp.json` | OAuth (default) | `<repo>/.mcp.json` | `mcpServers.wiz` |
+| `claude.mcp.service-account.json` | `--auth service-account` | `<repo>/.mcp.json` | `mcpServers.wiz` |
+| `codex.config.toml` | OAuth (default) | `<repo>/.codex/config.toml` (or `<codex home>/config.toml` with `--codex-home`) | `[mcp_servers.wiz]` |
+| `codex.service-account.config.toml` | `--auth service-account` | same | `[mcp_servers.wiz]` |
 
-Still unverified (verify):
+From docs.wiz.io (captured 2026-12-09):
 
-- The endpoint `https://mcp.app.wiz.io`: exact path, and whether regional or gov
-  tenants use another host. `install.sh --url` overrides it.
-- Service-account header names. Neither template sets headers. Claude Code can
-  read them from env vars with `${VAR}` in `headers`; Codex with
-  `env_http_headers` or `bearer_token_env_var`. Never put a literal value in
-  either file: the installer refuses to write one.
-- Wiz tool names for allow-lists (Codex `enabled_tools`) and deny rules
-  (Claude Code `permissions.deny` with `mcp__wiz__<tool>`). Added once the live
-  inventory names the write tools.
+- Endpoint `https://mcp.app.wiz.io`; member tenants
+  `https://mcp.app.wiz.io/tenant/<TENANT_ID>`. Not offered on Wiz for Gov.
+- Service-account headers: `Wiz-Client-Id`, `Wiz-Client-Secret`,
+  `Wiz-DataCenter`. All three must be present and valid, or the server
+  silently falls back to OAuth. The templates read them from
+  `WIZ_MCP_CLIENT_ID`, `WIZ_MCP_CLIENT_SECRET` and `WIZ_MCP_DATA_CENTER`
+  (Claude Code `${VAR}` in `headers`; Codex `env_http_headers`). Wiz's own
+  samples put literal values in `http_headers`; the installer refuses that.
+- Gateway mode is the default: the server lists `discover` and `execute`
+  only. `?mode=explicit` lists every tool, which is what per-tool allow and
+  deny lists (Codex `enabled_tools`, Claude Code `permissions.deny` with
+  `mcp__wiz__<tool>`) need.
 
-JSON has no comments, so the notes for `claude.mcp.json` live here.
+Still unverified (verify on a live tenant):
+
+- Whether an unset variable in Codex `env_http_headers` drops the header
+  (likely, which triggers the OAuth fallback). Claude Code sends the literal
+  `${VAR}` text. `.agents/skills/wiz-core/scripts/check-mcp-auth.sh` catches
+  both before the agent starts.
+- The read-only tool list for `enabled_tools`. The catalog shows only `read:*`
+  scopes on tools, but Wiz skills reached through `discover` can write, so
+  scope the service account to `read:*` regardless.
+
+JSON has no comments, so the notes for the Claude templates live here.

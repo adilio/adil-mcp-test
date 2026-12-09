@@ -29,27 +29,35 @@ Evidence labels: **live** (observed), **docs** (vendor docs, not run),
 
 | Item | Current assumption | Used in |
 | --- | --- | --- |
-| Endpoint | `https://mcp.app.wiz.io`, same for all tenants | `mcp/*`, installer `--url` default, wiz-core section 1 |
-| Service-account header names | unknown; none written | `mcp/codex.config.toml` comments, `mcp/README.md` |
-| Tool names | hints from prior art (list_issues, list_vulnerability_findings, ...) | `wiz-core/references/tool-map.md` |
-| Read-only annotations (`readOnlyHint`, `destructiveHint`) | present and reliable | wiz-core section 3, `check_trace.py` T2 |
-| Write tools exposed | unknown; none named | Codex `enabled_tools`, Claude Code `permissions.deny` (not written yet) |
-| `discover` / `execute` pair | may exist | wiz-core sections 2 and 4, `check_trace.py` T4 |
+"docs" = stated on docs.wiz.io (captured 2026-12-09); still to confirm live.
+
+| Item | Current assumption | Used in |
+| --- | --- | --- |
+| Endpoint | docs: `https://mcp.app.wiz.io`; member tenants `/tenant/<ID>`; no Wiz for Gov | `mcp/*`, installer `--url` default, wiz-core section 1 |
+| Enablement | docs: Wiz MCP toggle at Settings > AI Features & Tokens, per tenant | README, wiz-core section 1, installer next steps |
+| Service-account headers | docs: `Wiz-Client-Id`, `Wiz-Client-Secret`, `Wiz-DataCenter`; any missing or invalid one silently falls back to OAuth | `mcp/*service-account*`, installer `--auth`, `check-mcp-auth.sh` |
+| Codex `env_http_headers` with an unset var | unknown (header probably dropped) | `check-mcp-auth.sh` guards it either way |
+| Tool names and scopes | docs: tool catalog (210 tools, `read:*` scopes) | `wiz-core/references/tool-map.md` |
+| Read-only annotations (`readOnlyHint`, `destructiveHint`) | unknown; documented `read:*` scopes are the fallback | wiz-core section 3, `check_trace.py` T2 |
+| Write operations | docs: none in the tool catalog; Wiz skills can write (e.g. `create:penetration_test_findings`) | tool-map.md, wiz-core section 8 |
+| `discover` / `execute` | docs: the default (gateway mode); `?mode=explicit` lists all tools | wiz-core sections 2-4, `check_trace.py` T4 |
+| `execute` input key that names the operation | unknown | `check_trace.py` `EXECUTE_KEYS` |
 | Paging style | unknown | tool-map.md |
-| Toolsets (`?toolset=devops`) | may exist | quirks.md |
+| Toolsets | docs: `?toolset=threat_intel`; `devops` unconfirmed | quirks.md |
 | Console link format | unknown | wiz-core section 7 (says so instead of building one) |
-| OAuth token lifetime (~15 min) | field report | wiz-core section 6 |
-| Findings default-branch only | field report | wiz-fix-findings, quirks.md |
+| OAuth token lifetime | docs: refresh token lasts Session Lifetime (default 30 days); the ~15 min report is unconfirmed | wiz-core section 6 |
+| Findings default-branch only | field report; wizcli diff mode baselines on the default branch (docs) | wiz-fix-findings, quirks.md |
 
 ## wizcli (clear with `wizcli_capture.sh`)
 
 | Item | Current handling | Used in |
 | --- | --- | --- |
-| Syntax: `wizcli scan dir <path>` vs `wizcli dir scan --path` | detected from help text | `wizcli-scan.sh`, `.ps1` |
-| JSON output flag (`--json-output-file`, `-o file,json`, `--format json`) | first one the help lists | same |
-| No-publish option (`--no-publish`) | added if help lists it | same |
-| Exit codes (findings above policy vs error) | JSON present = scan ran | same |
-| Whether SAST and secrets need their own scan types | default `--types dir` | same |
+| Syntax | docs: v1 `wizcli scan dir <path>`; v0 `wizcli dir scan` is end of support. Detected from help; v0 warns | `wizcli-scan.sh`, `.ps1` |
+| JSON output flag | docs: `--json-output-file` (v1); `-o`, `--format` kept as fallbacks | same |
+| No-publish option | docs: `--no-publish`; added if help lists it | same |
+| Output filter | docs: `--by-policy-hits` defaults to BLOCK; script adds `DISABLED` if help lists it. Whether it also filters `--json-output-file` content is unconfirmed | same |
+| Exit codes | docs: 0 passed, 1 error, 2 invalid command, 3 auth, 4 policy failure; printed as `wizcli_meaning` | same |
+| Scan types | docs: v1 `scan dir` covers SCA, SAST, IaC, secrets; `iac` folded into `dir` | same |
 | Inline ignore syntax and ignore file name (`.wiz`?) | guessed patterns | `check_diff.py` D4 |
 
 ## Correlation Evidence (clear with the two correlation cases)
@@ -80,11 +88,9 @@ scanned or seen by Wiz.
 | Evidence field names differ | Update `correlation.md` and the schema's `evidence_field` enum |
 | Real write-tool names | Add Codex `enabled_tools` (allow-list of read tools) and Claude Code `permissions.deny`; consider having the installer write them |
 | No `readOnlyHint` annotations | wiz-core would refuse every tool; needs a documented read-only list instead |
-| `discover`/`execute` is the main interface | Revisit T4, the cache fingerprint and core-8 |
-| Service-account headers named | Add commented `env_http_headers` with real names; extend the installer's secret rules |
-| Regional or gov endpoints differ | Document `--url` per region |
+| `execute` input shape | Set `EXECUTE_KEYS` in check_trace.py to the real key |
+| Codex drops or keeps an unset `env_http_headers` var | Note it in `mcp/README.md`; the preflight stays either way |
 | wizcli syntax and flags | Narrow the scan scripts to the confirmed form; keep detection for older versions only if needed; replace the guessed help text in `tests/fixtures/wizcli/forms/` with captured help |
-| wizcli exit codes | Map them in the scan scripts instead of relying on "JSON present" |
 | Codex check fails | Change the Codex rows of the agent matrix, the installer's Codex step and the next-step text |
 | wizcli doesn't flag the canary | Change the demo's fake secret to an inert value shaped like a real key type, keep it in `canary.txt`, and update `check_demo.py` M6 |
 | Wiz can't link the demo image to the repo | Correlation cases 1 and 2 fail on setup, not on the skill; fix the tenant setup first |
@@ -105,7 +111,8 @@ scanned or seen by Wiz.
   `tests/wizcli-scan.ps1` expects exit 2, so that check should fail until
   the script is changed. Its `-o` flag match also ignores case (`-O` would
   match); the `.sh` match doesn't.
-- `tests/wizcli-scan.sh` runs here (105 checks) against help-text fixtures
+- `check-mcp-auth.ps1` and the `--auth` path of `install.ps1`: never run.
+- `tests/wizcli-scan.sh` runs here (120 checks) against help-text fixtures
   written from what the scan scripts look for, not from real wizcli. A
   pass shows the script handles the forms it was written for, not that
   real wizcli prints them (verify with `wizcli_capture.sh`).

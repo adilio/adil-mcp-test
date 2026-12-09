@@ -18,8 +18,11 @@ Auth (no secret is ever accepted on the command line or written to disk):
   --auth oauth    default; browser OAuth with dynamic client registration.
                   Tokens live in memory for this process only.
   --auth bearer   token read from the env var named by --token-env.
-  --header N=ENV  extra header N whose value is read from env var ENV
-                  (for service-account headers once Wiz docs confirm names).
+  --header N=ENV  extra header N whose value is read from env var ENV.
+                  Service account (docs.wiz.io): --auth none plus
+                  --header Wiz-Client-Id=WIZ_MCP_CLIENT_ID
+                  --header Wiz-Client-Secret=WIZ_MCP_CLIENT_SECRET
+                  --header Wiz-DataCenter=WIZ_MCP_DATA_CENTER
 
 Captures hold tenant data. They go to spike/captures/ (gitignored) with
 0700/0600 permissions. Never commit them.

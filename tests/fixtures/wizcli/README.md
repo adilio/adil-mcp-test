@@ -21,6 +21,7 @@ results come in (verify).
 | `type-first-format` | `dir scan`, `--format`, `--no-publish` | `--format json` |
 | `type-first-all-flags` | `dir scan`, all three JSON flags | `--json-output-file` first |
 | `both-forms` | `scan dir` and `dir scan` | scan-first |
+| `scan-first-v1-docs` | `scan dir` with the v1 flags docs.wiz.io lists (`--by-policy-hits`, `--json-output-file`, `--no-publish`, ...) | scan-first, `--json-output-file`, `--by-policy-hits DISABLED`, `--no-publish` |
 | `unrecognized` | neither; unknown commands print the root help and exit 0 | exit 4 |
 
 Files in a form: `root.txt` (`wizcli --help`), `scan-dir.txt`

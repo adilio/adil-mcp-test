@@ -1,25 +1,40 @@
 #!/usr/bin/env bash
 # Scan the working tree with wizcli and save JSON results for wiz-fix-findings.
 #
-# wizcli syntax is unverified and differs between versions (verify):
-#   scan-first:  wizcli scan <type> <path> ...
-#   type-first:  wizcli <type> scan --path <path> ...
+# wizcli syntax (docs.wiz.io, captured 2026-12-09; verify against live help):
+#   scan-first:  wizcli scan dir <path> ...        (v1, current)
+#   type-first:  wizcli dir scan --path <path> ... (v0, end of support)
+# In v1, IaC scanning is part of `scan dir`: there is no separate iac type, so
+# with scan-first an `iac` entry in --types is folded into `dir` and not run.
 # This script reads wizcli's help text, picks the form that exists, and picks a
-# JSON output flag that the help text advertises (verify: --json-output-file,
-# -o <file>,json, --format json). It records the exact command it ran.
+# JSON output flag that the help text advertises (--json-output-file in v1;
+# -o <file>,json and --format json are fallbacks for older builds). It records
+# the exact command it ran.
 #
-# wizcli normally reports each scan to the Wiz tenant (wizcli behaviour, not an
-# MCP write). If help lists --no-publish (verify), the flag is added.
+# v1 filters its output to findings that fail an applied BLOCK policy by
+# default (--by-policy-hits BLOCK). A fix sweep needs every finding, so if help
+# lists --by-policy-hits the script adds --by-policy-hits DISABLED. The flag
+# changes output only, never the exit code.
 #
-# Auth: wizcli's own (`wizcli auth`). This script never reads, prints or stores
-# credentials. wizcli's console output goes to a file, not to stdout, because
-# it can quote file contents.
+# wizcli reports each scan to the Wiz tenant (Findings > Code & Build Scans):
+# metadata only, never source code. That is wizcli behaviour, not an MCP
+# write. If help lists --no-publish, the flag is added.
 #
-# Usage: wizcli-scan.sh [--path DIR] [--types dir,iac] [--out DIR] [--print-command]
+# Auth: wizcli's own. Headless: WIZ_CLIENT_ID and WIZ_CLIENT_SECRET from a Wiz
+# CLI Deployment service account (not the Wiz MCP Integration credentials).
+# Interactive: `wizcli auth --use-device-code` (needs the Wiz Code add-on).
+# Gov tenants set WIZ_ENV=fedramp or WIZ_ENV=gov; it passes through unchanged.
+# This script never reads, prints or stores credentials. wizcli's console
+# output goes to a file, not to stdout, because it can quote file contents.
+#
+# Usage: wizcli-scan.sh [--path DIR] [--types dir] [--out DIR] [--print-command]
 # Output (stdout, key=value): syntax, out_dir, and per type
-#   result.<type>.json, result.<type>.wizcli_exit, result.<type>.status (ok|no_json)
+#   result.<type>.json, result.<type>.wizcli_exit,
+#   result.<type>.wizcli_meaning (passed|error|invalid_command|auth_error|
+#     policy_failure|unknown), result.<type>.status (ok|no_json|folded_into_dir)
 # Exit: 0 every type produced JSON; 2 usage; 3 wizcli not installed;
 #       4 syntax not recognized; 5 at least one type produced no JSON.
+#       (These are this script's codes, not wizcli's.)
 set -euo pipefail
 
 SCAN_PATH="."
@@ -27,7 +42,7 @@ TYPES="dir"
 OUT=""
 PRINT_ONLY=0
 
-usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,38p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -107,13 +122,27 @@ build_cmd() {
     CMD+=(--format json)
     JSON_TO_STDOUT=1
   fi
+  if has_flag --by-policy-hits; then
+    CMD+=(--by-policy-hits DISABLED)
+  fi
   if has_flag --no-publish; then
     CMD+=(--no-publish)
   fi
 }
 
+# wizcli exit codes per docs.wiz.io (verify against the installed version).
+exit_meaning() {
+  case "$1" in
+    0) echo passed ;; 1) echo error ;; 2) echo invalid_command ;;
+    3) echo auth_error ;; 4) echo policy_failure ;; *) echo unknown ;;
+  esac
+}
+
 echo "syntax=$SYNTAX"
 echo "out_dir=$OUT"
+if [ "$SYNTAX" = "type-first" ]; then
+  echo "wizcli-scan: this wizcli uses the v0 syntax. v0 is end of support; upgrade to v1 (needs a new service account)." >&2
+fi
 
 HEAD_SHA="$(git -C "$SCAN_PATH" rev-parse HEAD 2>/dev/null || echo unknown)"
 BRANCH="$(git -C "$SCAN_PATH" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)"
@@ -131,6 +160,10 @@ IFS=',' read -r -a TYPE_LIST <<<"$TYPES"
 
 for t in "${TYPE_LIST[@]}"; do
   [ -n "$t" ] || continue
+  if [ "$SYNTAX" = "scan-first" ] && [ "$t" = "iac" ]; then
+    echo "result.$t.status=folded_into_dir"
+    continue
+  fi
   json="$OUT/$t.json"
   build_cmd "$t" "$json"
   printf '%q ' "${CMD[@]}" >"$OUT/$t.command.txt"
@@ -154,10 +187,11 @@ for t in "${TYPE_LIST[@]}"; do
     status=ok
   fi
   [ "$status" = ok ] || FAILED=1
-  # A non-zero wizcli exit with JSON present may mean "findings above policy"
-  # rather than an error (verify exit codes). Read the JSON either way.
+  # Exit 4 (policy failure) with JSON is a normal result: findings above
+  # policy. Exit 3 is an auth error: record gap "auth". Read any JSON either way.
   echo "result.$t.json=$json"
   echo "result.$t.wizcli_exit=$rc"
+  echo "result.$t.wizcli_meaning=$(exit_meaning "$rc")"
   echo "result.$t.status=$status"
 done
 

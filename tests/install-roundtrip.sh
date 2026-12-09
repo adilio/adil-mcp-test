@@ -199,6 +199,23 @@ check "block appended after a separator" '[ $rc = 0 ] && [ "$(sed -n 2p "$R/AGEN
 run "$R" --uninstall --yes
 check "uninstall leaves original text (plus final newline)" '[ "$(cat "$R/AGENTS.md")" = "$(printf "# Agents\nUse tabs.")" ]'
 
+echo "8. --auth service-account"
+R="$(new_repo r15)"; before="$(snap "$R")"
+run "$R" --agents claude,codex --auth service-account --yes; rc=$?
+check "service-account install exits 0" '[ $rc = 0 ]' || cat "$T/out.txt"
+check ".mcp.json headers are the three env var references" 'python3 -c "import json,sys; w=json.load(open(sys.argv[1]))[\"mcpServers\"][\"wiz\"]; sys.exit(0 if w[\"headers\"]=={\"Wiz-Client-Id\":\"\${WIZ_MCP_CLIENT_ID}\",\"Wiz-Client-Secret\":\"\${WIZ_MCP_CLIENT_SECRET}\",\"Wiz-DataCenter\":\"\${WIZ_MCP_DATA_CENTER}\"} else 1)" "$R/.mcp.json"'
+check "codex env_http_headers names the env vars" 'python3 -c "import tomllib,sys; w=tomllib.load(open(sys.argv[1],\"rb\"))[\"mcp_servers\"][\"wiz\"]; sys.exit(0 if w[\"env_http_headers\"]=={\"Wiz-Client-Id\":\"WIZ_MCP_CLIENT_ID\",\"Wiz-Client-Secret\":\"WIZ_MCP_CLIENT_SECRET\",\"Wiz-DataCenter\":\"WIZ_MCP_DATA_CENTER\"} and \"http_headers\" not in w else 1)" "$R/.codex/config.toml"'
+check "manifest records auth" 'python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1]))[\"auth\"]==\"service-account\" else 1)" "$R/.agents/wiz-skills.manifest.json"'
+check "service-account next steps, no login step" 'grep -q "WIZ_MCP_CLIENT_ID, WIZ_MCP_CLIENT_SECRET and WIZ_MCP_DATA_CENTER" "$T/out.txt" && grep -q "check-mcp-auth.sh" "$T/out.txt" && ! grep -q "mcp login" "$T/out.txt"'
+run "$R" --yes; rc=$?
+check "rerun without --auth keeps service-account (no change)" '[ $rc = 0 ] && grep -q "WIZ_MCP_CLIENT_ID" "$R/.mcp.json" && grep -q "env_http_headers" "$R/.codex/config.toml"'
+run "$R" --auth oauth --yes; rc=$?
+check "switch to oauth drops the headers" '[ $rc = 0 ] && ! grep -q "WIZ_MCP" "$R/.mcp.json" && ! grep -q "^env_http_headers" "$R/.codex/config.toml" && grep -q "mcp login" "$T/out.txt"'
+run "$R" --uninstall --yes
+check "uninstall restores the repo" '[ "$(snap "$R")" = "$before" ]' || diff <(echo "$before") <(snap "$R")
+run "$R" --auth bearer --yes; rc=$?
+check "unknown --auth: exit 2, nothing written" '[ $rc = 2 ] && [ "$(snap "$R")" = "$before" ]'
+
 echo
 echo "passed $PASS, failed $FAIL"
 [ "$FAIL" = 0 ]

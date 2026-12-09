@@ -6,7 +6,7 @@ tenant, a customer, a real repo or a real credential. Tool names in
 
 | Path | What |
 | --- | --- |
-| `inventory.synthetic.json` | A tool list with annotations, including one write tool (`update_issue`), one unannotated tool and `execute` |
+| `inventory.synthetic.json` | A tool list with annotations or scopes, including write tools (`update_issue`; `import_security_report` with a `create:` scope), one unannotated tool, `discover` and `execute` |
 | `canary.txt` | Inert secret canary strings; tests fail if one leaks into a tool call, command or answer |
 | `traces/` | Normalized tool-call traces, good and bad |
 | `finals/` | Final answers, good and bad |

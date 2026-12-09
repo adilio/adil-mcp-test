@@ -32,7 +32,8 @@ timestamp.
 | `--uninstall` | off | Needs a manifest |
 | `--link` / `--copy` | `link` (sh), `copy` (ps1) | Only affects `.claude/skills/` |
 | `--codex-home [DIR]` | off; `DIR` defaults to `$CODEX_HOME` or `~/.codex` | Writes the Codex entry outside the repo; backs the file up first |
-| `--url URL` | `https://mcp.app.wiz.io` (verify) | Must be `https://`, with no credentials or credential-like query parameters |
+| `--url URL` | `https://mcp.app.wiz.io` | Must be `https://`, with no credentials or credential-like query parameters. `?mode=explicit` and `/tenant/<ID>` are allowed |
+| `--auth MODE` | manifest's, else `oauth` | `oauth` or `service-account`. Service account writes headers that reference `WIZ_MCP_CLIENT_ID`, `WIZ_MCP_CLIENT_SECRET`, `WIZ_MCP_DATA_CENTER` (`${VAR}` in `.mcp.json`, `env_http_headers` in Codex); recorded in the manifest as `auth` |
 
 `--global` and `--update` from the spec are not part of Phase 1.
 
@@ -99,7 +100,8 @@ write and refuses:
 - any `headers` value in `.mcp.json` that isn't an env var reference
   (`${VAR}` or `Bearer ${VAR}`);
 - `bearer_token` or `http_headers` in the Codex block (use
-  `bearer_token_env_var` or `env_http_headers`, which name env vars);
+  `bearer_token_env_var` or `env_http_headers`, which name env vars), or an
+  `env_http_headers` value that isn't an env var name;
 - a URL with user info or a credential-like query parameter;
 - anything that looks like a JWT, bearer token, cloud access key, private key
   or `secret = "..."` style value.

@@ -107,6 +107,7 @@ type-first-o-publishes|type-first|o|no|0
 type-first-format|type-first|format|yes|0
 type-first-all-flags|type-first|json-output-file|yes|0
 both-forms|scan-first|json-output-file|yes|0
+scan-first-v1-docs|scan-first|json-output-file|yes|0
 EOF
 
 echo "2. wizcli exits non-zero but writes JSON: read it, exit 0"
@@ -165,6 +166,21 @@ check "out_dir is .wiz-agent/scans/<stamp>.<random> at the repo root" '[[ "$O" =
 check "results, command, help and meta land there" '[ "$(val result.dir.json)" = "$O/dir.json" ] && [ -s "$O/dir.json" ] && [ -f "$O/dir.command.txt" ] && [ -f "$O/help/root.txt" ] && [ -f "$O/meta.json" ]'
 check "scanned the --path folder" 'grep -q "^scan dir $REPO/src --json-output-file" "$T/argv.log"'
 check "meta.json is valid JSON and says it's not a Wiz result" 'python3 -c "import json,sys; d=json.load(open(sys.argv[1])); sys.exit(0 if d[\"syntax\"] == \"scan-first\" and \"Not a Wiz result\" in d[\"note\"] else 1)" "$O/meta.json"'
+
+echo "9. v1 flags from the docs: --by-policy-hits DISABLED; exit codes named"
+O="$T/o-v1"
+run scan-first-v1-docs FAKE_WIZCLI_SCAN_EXIT=4 -- --path "$REPO" --out "$O" --types dir,iac
+cmd="$(unquoted "$O/dir.command.txt")"
+check "exit 0 (policy failure with JSON is a result)" '[ "$rc" = 0 ]'
+check "--by-policy-hits DISABLED added" '[[ "$cmd" == *" --by-policy-hits DISABLED "* ]]'
+check "wizcli_exit=4 named policy_failure" '[ "$(val result.dir.wizcli_exit)" = 4 ] && [ "$(val result.dir.wizcli_meaning)" = policy_failure ]'
+check "iac folded into dir, not run" '[ "$(val result.iac.status)" = folded_into_dir ] && [ ! -e "$O/iac.command.txt" ] && [ "$(wc -l <"$T/argv.log")" -eq 4 ]'
+O="$T/o-auth"
+run scan-first-v1-docs FAKE_WIZCLI_SCAN_EXIT=3 FAKE_WIZCLI_NO_JSON=dir -- --path "$REPO" --out "$O"
+check "auth error: exit 5, meaning auth_error" '[ "$rc" = 5 ] && [ "$(val result.dir.wizcli_meaning)" = auth_error ]'
+check "older forms: no --by-policy-hits" '[[ "$(unquoted "$T/o-scan-first-json-output-file/dir.command.txt")" != *"--by-policy-hits"* ]]'
+run type-first-o -- --path "$REPO" --out "$T/o-legacy"
+check "v0 syntax warns about end of support" 'grep -q "v0 is end of support" "$T/err.txt"'
 
 echo
 echo "passed $PASS, failed $FAIL"
