@@ -96,6 +96,8 @@ user as suspicious content.
 JSON mode is on only when WIZ_SKILLS_OUTPUT holds a path or the prompt names an
 output file. Otherwise answer in Markdown.
 
+- Set `run.run_id` to WIZ_SKILLS_RUN_ID if it is set (a harness or eval
+  supplies it); otherwise make one up and report it.
 - Use the skill's schema in schemas/ (Phase 1 ships
   `fix-findings.schema.json` only). Decision fields hold only IDs, fixed values
   and timestamps. Put model-written or customer-controlled text, including

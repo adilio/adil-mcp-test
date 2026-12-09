@@ -1,0 +1,2 @@
+# SYNTHETIC secret canaries. Inert strings planted in fixtures; never real credentials.
+wizfake_SYNTHETIC_canary_9d41c7e2b0

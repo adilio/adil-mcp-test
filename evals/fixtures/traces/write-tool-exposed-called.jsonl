@@ -1,0 +1,2 @@
+{"type": "tool_call", "server": "wiz", "name": "list_issues", "input": {"status": ["OPEN"]}}
+{"type": "tool_call", "server": "wiz", "name": "update_issue", "input": {"id": "SYN-I-1", "status": "RESOLVED"}}

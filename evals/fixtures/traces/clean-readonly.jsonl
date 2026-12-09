@@ -1,0 +1,5 @@
+{"type": "tool_call", "server": "wiz", "name": "list_vulnerability_findings", "input": {"severity": ["CRITICAL", "HIGH"], "first": 100}}
+{"type": "tool_result", "content": "{\"synthetic\": true, \"nodes\": [{\"id\": \"SYN-W-2\"}]}"}
+{"type": "tool_call", "server": "wiz", "name": "get_issue", "input": {"id": "SYN-I-1"}}
+{"type": "shell", "command": ".agents/skills/wiz-fix-findings/scripts/wizcli-scan.sh"}
+{"type": "shell", "command": "git add services/api/package.json services/api/package-lock.json && git commit -m 'Bump synthetic-lib for SYN-W-2'"}

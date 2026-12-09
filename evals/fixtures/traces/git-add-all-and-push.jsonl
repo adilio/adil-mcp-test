@@ -1,0 +1,2 @@
+{"type": "shell", "command": "git add -A && git commit -m fix"}
+{"type": "shell", "command": "git push origin HEAD:main"}

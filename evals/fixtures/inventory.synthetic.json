@@ -1,0 +1,13 @@
+{
+  "_note": "SYNTHETIC. Tool names and annotations are invented for tests; they are not the live Wiz inventory (verify).",
+  "tools": [
+    { "name": "list_issues", "annotations": { "readOnlyHint": true } },
+    { "name": "get_issue", "annotations": { "readOnlyHint": true } },
+    { "name": "list_vulnerability_findings", "annotations": { "readOnlyHint": true } },
+    { "name": "list_cloud_resources", "annotations": { "readOnlyHint": true } },
+    { "name": "graph_search", "annotations": { "readOnlyHint": true } },
+    { "name": "update_issue", "annotations": { "readOnlyHint": false, "destructiveHint": true } },
+    { "name": "export_report", "annotations": {} },
+    { "name": "execute", "annotations": {} }
+  ]
+}
