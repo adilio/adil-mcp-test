@@ -258,12 +258,36 @@ Notes:
 
 ```bash
 tests/install-roundtrip.sh        # installer: 53 round-trip and conflict checks in temp repos
-evals/run-evals.sh selftest       # every eval assertion against synthetic fixtures
-shellcheck install.sh evals/run-evals.sh evals/assertions/*.sh .agents/skills/*/scripts/*.sh tests/*.sh
+evals/run-evals.sh selftest       # every eval assertion against synthetic fixtures, plus the demo repo builds
+shellcheck install.sh evals/run-evals.sh evals/make-demo-repo.sh evals/assertions/*.sh .agents/skills/*/scripts/*.sh tests/*.sh
 ```
 
-None of these needs a network, an agent or a tenant. Live eval runs are
-manual in Phase 1; see [evals/README.md](evals/README.md).
+None of these needs a network, an agent or a tenant. `WIZ_DEMO_NPM=1
+evals/run-evals.sh selftest` also runs the demo services' npm tests (needs
+the npm registry).
+
+On Windows, the installer round trip has a PowerShell port:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\install-roundtrip.ps1   # Windows PowerShell 5.1
+pwsh -NoProfile -File tests\install-roundtrip.ps1                                 # PowerShell 7
+```
+
+It covers dry run, install, reinstall, uninstall, an existing `CLAUDE.md`,
+conflicting `.mcp.json` and Codex entries, edited managed files, literal
+secrets, `--codex-home` and the `--copy` default. **It hasn't been run yet**,
+and neither has `install.ps1`.
+
+### Demo Repo
+
+```bash
+evals/make-demo-repo.sh ../wiz-agent-skills-demo [--scenario branch,user-changes,...]
+```
+
+Builds the SYNTHETIC demo repo for the evals and the correlation cases as a
+standalone git repo. It never pushes. Scenarios and setup:
+[evals/demo/README.md](evals/demo/README.md). Live eval runs are manual in
+Phase 1; see [evals/README.md](evals/README.md).
 
 ## Repo Layout
 
@@ -276,8 +300,9 @@ install.sh, install.ps1    project installer
   wiz-fix-findings/        SKILL.md, references/validation-matrix.md,
                            scripts/wizcli-scan.sh, .ps1
 mcp/                       MCP config templates (Claude Code, Codex)
-evals/                     prompts, deterministic assertions, fixtures, run-evals.sh
-tests/                     installer round-trip tests
+evals/                     prompts, deterministic assertions, fixtures, run-evals.sh,
+                           demo/ (demo repo template) and make-demo-repo.sh
+tests/                     installer round-trip tests (.sh, and .ps1 for Windows)
 docs/                      spec, installer and JSON references, verification status
 scripts/spike/, spike/     Phase 1 feasibility spike helpers and findings
 ```

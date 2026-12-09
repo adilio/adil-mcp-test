@@ -69,6 +69,7 @@ one deployed, and a branch that differs from the default branch.
 
 ```bash
 scripts/spike/wizcli_capture.sh --help-only                       # help text only, no scan
+evals/make-demo-repo.sh ../wiz-agent-skills-demo                  # SYNTHETIC demo repo, if not built yet
 scripts/spike/wizcli_capture.sh --path ../wiz-agent-skills-demo --types dir,iac
 ```
 

@@ -59,6 +59,19 @@ is a candidate. The schema's `evidence_field` list and the rank-order inputs
 (internet-facing, toxic combination, KEV, exploit, first seen) depend on what
 Wiz actually returns. See "Which Spike Results Change What" below.
 
+## Demo Repo (clear with a wizcli scan of a build and the demo tenant)
+
+Built by `evals/make-demo-repo.sh` from `evals/demo/`. Shape checked locally
+(`check_demo.py`, in `run-evals.sh selftest`); nothing in it has been
+scanned or seen by Wiz.
+
+| Item | Current assumption | Used in |
+| --- | --- | --- |
+| wizcli's secret detector flags the canary (`PAYMENTS_API_KEY = 'wizfake_...'`) | unknown | fix-8, `evals/demo/README.md` |
+| wizcli reports the lodash and other SCA findings from the lockfiles, the `exec` SAST bug and the Terraform misconfigurations | unknown | fix-1, fix-5, fix-10 |
+| How Wiz links the deployed API image back to `services/api` (code-to-cloud mapping) | unknown | correlation cases 1 and 2, fix-1, fix-3 |
+| Image ref in `services/api/k8s/deployment.yaml` | placeholder `registry.example.invalid`; set when deploying | demo tenant setup |
+
 ## Which Spike Results Change What
 
 | Result | Change |
@@ -73,12 +86,21 @@ Wiz actually returns. See "Which Spike Results Change What" below.
 | wizcli syntax and flags | Narrow the scan scripts to the confirmed form; keep detection for older versions only if needed |
 | wizcli exit codes | Map them in the scan scripts instead of relying on "JSON present" |
 | Codex check fails | Change the Codex rows of the agent matrix, the installer's Codex step and the next-step text |
+| wizcli doesn't flag the canary | Change the demo's fake secret to an inert value shaped like a real key type, keep it in `canary.txt`, and update `check_demo.py` M6 |
+| Wiz can't link the demo image to the repo | Correlation cases 1 and 2 fail on setup, not on the skill; fix the tenant setup first |
 
 ## Not Tested Here
 
 - `install.ps1`, `wizcli-scan.ps1`, `validate-output.ps1`: never run
   (PowerShell wasn't available in the build environment). Bracket balance
   checked only.
+- `tests/install-roundtrip.ps1` (the Windows port of the installer
+  round-trip cases): written for Windows PowerShell 5.1 and pwsh 7, never
+  run. Checked only for ASCII-only text and bracket balance. Its first run
+  is also the first run of `install.ps1`, so a failure can be in either.
+- `evals/make-demo-repo.sh` on macOS (bash 3.2, BSD sed and awk): written to
+  avoid GNU-only flags, not run there. The demo services' `npm test` ran
+  here on Node 22 only.
 - `install.sh` on macOS (bash 3.2, BSD tools) and on Python 3.8-3.10 (no
   `tomllib`, so the TOML text fallback).
 - Any live agent or tenant run.
