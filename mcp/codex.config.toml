@@ -1,0 +1,15 @@
+# Wiz MCP entry for Codex. install.sh writes it to the repo's .codex/config.toml
+# (Codex reads that file only in trusted projects), or to <codex home>/config.toml
+# with --codex-home. OAuth is the default: run `codex mcp login wiz`.
+#
+# verify: endpoint path, and whether regional or gov tenants use another host.
+[mcp_servers.wiz]
+url = "https://mcp.app.wiz.io"
+# Service account mode (headless). Header names are not public yet (verify).
+# Map headers to env var NAMES so no secret is stored in this file:
+# env_http_headers = { "<header per Wiz docs, verify>" = "WIZ_CLIENT_ID", "<header, verify>" = "WIZ_CLIENT_SECRET" }
+# Or, if Wiz accepts a bearer token (verify): bearer_token_env_var = "WIZ_MCP_TOKEN"
+#
+# Write-tool enforcement: once the live inventory is captured, list read-only
+# tools here (tool names: verify). Until then nothing is filtered.
+# enabled_tools = ["<read-only tool>", "..."]
