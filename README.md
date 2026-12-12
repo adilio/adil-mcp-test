@@ -6,7 +6,8 @@ MCP config into your own repo, so your team and your CI agents get the same
 setup.
 
 > **Status: Phase 1 internal alpha.** Two skills (`wiz-core`,
-> `wiz-fix-findings`) and two agents (Claude Code, Codex). Not for customers
+> `wiz-fix-findings`) and two agents (Claude Code, Codex), plus an
+> experimental Copilot Cowork plugin package. Not for customers
 > yet. Wiz tool names, headers, endpoint and wizcli flags now follow
 > docs.wiz.io (captured 2026-12-09). Anything marked **verify** (including
 > those, until a live run, and the correlation fields) hasn't been checked
@@ -109,6 +110,14 @@ from the Wiz CLI deployment wizcli uses; don't reuse one for the other.
 Codex reads a repo's `.codex/config.toml` only in trusted projects. If you'd
 rather not trust the project, install with `--codex-home` to put the entry in
 your own `~/.codex/config.toml` instead (see below).
+
+### Copilot Cowork (Experimental)
+
+Cowork doesn't read repo files, so it gets an uploadable plugin instead of an
+install: `python3 cowork/build_plugin.py --privacy-url URL --terms-url URL`
+builds `wiz-agent-skills-cowork.zip` with `wiz-core` and a `wiz` MCP
+connector (OAuth only). Upload it in Cowork at Plugins > Add > Upload. Details
+and what's unverified: [cowork/README.md](cowork/README.md).
 
 ### Try It
 
@@ -262,8 +271,11 @@ Where an agent can't enforce something, treat it as best-effort.
 | --- | --- | --- | --- | --- | --- |
 | Claude Code | 1 | `CLAUDE.md` imports `AGENTS.md` | `.mcp.json`, `type: http` | `.claude/skills/` linked to `.agents/skills/` | Import, skill symlink and `.mcp.json` confirmed live (2.1.340); Wiz sign-in not yet tested |
 | Codex CLI | 1 | `AGENTS.md` (native) | `.codex/config.toml` (trusted projects) | `.agents/skills/` | From Codex docs; verify live |
+| Copilot Cowork | Experimental | None read; rules copied into the packaged `wiz-core` | `agentConnectors` in the plugin `manifest.json`, OAuth only | `skills/wiz-core/` in the plugin `.zip` (no `wiz-fix-findings`) | From Microsoft docs; not uploaded or run yet |
 
-Tier 2 agents (Antigravity, Copilot, Cursor) come in Phase 2.
+Tier 2 agents (Antigravity, GitHub Copilot, Cursor) come in Phase 2.
+Copilot Cowork is a Microsoft 365 agent, not a coding agent: it gets a
+plugin package built by `cowork/build_plugin.py`, not the installer.
 
 Notes:
 
@@ -294,6 +306,7 @@ Notes:
 ```bash
 tests/install-roundtrip.sh        # installer: 53 round-trip and conflict checks in temp repos
 tests/wizcli-scan.sh              # scan script: 105 checks against a SYNTHETIC fake wizcli
+tests/cowork-plugin.sh            # Cowork plugin packager: 39 checks
 evals/run-evals.sh selftest       # every eval assertion against synthetic fixtures, plus the demo repo builds
 shellcheck install.sh evals/run-evals.sh evals/make-demo-repo.sh evals/assertions/*.sh .agents/skills/*/scripts/*.sh tests/*.sh tests/fixtures/wizcli/*.sh
 ```
@@ -352,6 +365,8 @@ install.sh, install.ps1    project installer
   wiz-fix-findings/        SKILL.md, references/validation-matrix.md,
                            scripts/wizcli-scan.sh, .ps1
 mcp/                       MCP config templates (Claude Code, Codex)
+cowork/                    Copilot Cowork plugin: manifest template, skill notes,
+                           build_plugin.py (packages wiz-core into a .zip)
 evals/                     prompts, deterministic assertions, fixtures, run-evals.sh,
                            demo/ (demo repo template) and make-demo-repo.sh
 tests/                     installer and skill-script tests (.sh, and .ps1 for Windows),
