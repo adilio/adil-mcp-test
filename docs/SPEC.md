@@ -127,6 +127,7 @@ Paths and config keys below are my best current understanding and must be checke
 | Antigravity (app, IDE and CLI) | 2 | `AGENTS.md` | `.agents/mcp_config.json` (key names: verify) | `.agents/skills/` | Replaces Gemini CLI, retired for most users June 18, 2026 |
 | GitHub Copilot (VS Code) | 2 | `AGENTS.md` | `.vscode/mcp.json`, `servers.wiz` | `.github/skills/` (verify, linked or copied) | Copilot coding agent reads the same files in CI |
 | Cursor | 2 | `AGENTS.md` | `.cursor/mcp.json`, `mcpServers.wiz` | verify | If skills aren't read natively, AGENTS.md lists them with paths |
+| Copilot Cowork (Microsoft 365) | Experimental | None; rules copied into the packaged skill | `agentConnectors` in the plugin `manifest.json`, OAuth only | `skills/` in an uploaded plugin `.zip` | Not a coding agent and can't see a repo, so `cowork/build_plugin.py` builds a package instead of an install. wiz-core only |
 
 ### Source Repo Layout
 

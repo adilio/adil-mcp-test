@@ -25,6 +25,22 @@ Evidence labels: **live** (observed), **docs** (vendor docs, not run),
 | OAuth with `codex mcp login <name>` | Installer output, wiz-core section 1 |
 | `codex exec --json` event names (`item.completed`, `mcp_tool_call`, `command_execution`, `agent_message`) | `evals/assertions/normalize_trace.py` |
 
+## Copilot Cowork (docs; clear with an upload and a signed-in run)
+
+From learn.microsoft.com, read 2026-12-12. `cowork/build_plugin.py` checks
+the documented rules offline; nothing has been uploaded or run.
+
+| Item | Current assumption | Used in |
+| --- | --- | --- |
+| Package accepted as built | docs: `manifest.json`, `color.png`, `outline.png`, `skills/` at the zip root; not yet run through `wiqd plugin validate --mode deep` or uploaded | `cowork/build_plugin.py` |
+| `manifestVersion` 1.29: connectors URL-only, `mcpToolDescription` optional | docs (wiqd section); the v1.29 schema couldn't be fetched | `cowork/manifest.json` |
+| Manifest field limits (name, description, developer name, URLs) | from the Teams app manifest; not checked against v1.29 | `build_plugin.py` `LIMITS` |
+| Wiz OAuth supports Dynamic Client Registration with a client secret | unknown; the default connector has no authorization object and depends on it | `cowork/manifest.json`, cowork/README.md |
+| OAuth client for `--oauth-reference-id` (Wiz endpoints, scopes `read:all offline_access`, PKCE) | from Wiz's Gemini Enterprise setup | cowork/README.md |
+| Cowork tool confirmations | docs: required unless `readOnlyHint: true` and no `destructiveHint`; tools without annotations count as destructive | cowork/README.md, `skill-notes.md` |
+| Cowork runs skill scripts | docs say `scripts/` are "executed", with no runtime described; wiz-core's scripts aren't needed there | `skill-notes.md` |
+| No local file or repo access | docs (FAQ) | `wiz-fix-findings` left out of the package |
+
 ## Wiz MCP (clear with `wiz_mcp_capture.py inventory` and sample reads)
 
 | Item | Current assumption | Used in |
@@ -121,4 +137,6 @@ scanned or seen by Wiz.
   here on Node 22 only.
 - `install.sh` on macOS (bash 3.2, BSD tools) and on Python 3.8-3.10 (no
   `tomllib`, so the TOML text fallback).
+- `cowork/build_plugin.py` on Python 3.8-3.12 and on Windows: written for
+  3.8+ with the standard library only, run here on 3.13 on Linux.
 - Any live agent or tenant run.

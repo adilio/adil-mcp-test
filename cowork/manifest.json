@@ -1,0 +1,40 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.29/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.29",
+  "version": "0.0.0",
+  "id": "4601a2a6-fc9e-4c43-80d2-4b0edba8cff2",
+  "developer": {
+    "name": "wiz-agent-skills",
+    "websiteUrl": "",
+    "privacyUrl": "",
+    "termsOfUseUrl": ""
+  },
+  "name": {
+    "short": "Wiz Agent Skills",
+    "full": "Wiz Agent Skills for Copilot Cowork"
+  },
+  "description": {
+    "short": "Read-only Wiz context in Cowork through the Remote Wiz MCP Server",
+    "full": "Connects Copilot Cowork to the Remote Wiz MCP Server in your own Wiz tenant and adds the wiz-core skill: tool discovery, read-only checks, paging, console links and correlation rules. Wiz is read-only here: the skill never calls a Wiz write tool. Each user signs in to Wiz with their own account the first time Cowork uses the connector."
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "accentColor": "#0254EC",
+  "agentSkills": [
+    { "folder": "./skills/wiz-core" }
+  ],
+  "agentConnectors": [
+    {
+      "id": "wiz",
+      "displayName": "Wiz MCP",
+      "description": "Remote Wiz MCP Server for your Wiz tenant",
+      "toolSource": {
+        "remoteMcpServer": {
+          "mcpServerUrl": "https://mcp.app.wiz.io"
+        }
+      }
+    }
+  ]
+}
