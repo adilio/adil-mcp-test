@@ -11,3 +11,5 @@ __pycache__/
 # Eval run directories hold tenant data
 runs/
 evals/runs/
+# Copilot Cowork plugin packages built by cowork/build_plugin.py
+wiz-agent-skills-cowork*.zip
